@@ -4,6 +4,12 @@ A free, 100% static, client-side QR code generator that runs entirely in your br
 
 **Live Demo:** [qrforever-ariel-shaphir.ariel-shaphir.workers.dev](https://qrforever-ariel-shaphir.ariel-shaphir.workers.dev/)
 
+## Screenshots
+
+| Desktop | Mobile |
+| :---: | :---: |
+| ![Forever QR Desktop](screenshots/desktop.png) | ![Forever QR Mobile](screenshots/mobile.png) |
+
 ## Why I Built This
 
 At the NEWTECH expo, while I was working at Enercon Technologies, the QR codes marketing had paid for started pointing early in the day to a shoe chain in Germany instead of our site and products. Knowing that static QR codes can be generated for free and last forever, I wanted to build a clean, modern, zero-friction tool anyone can use without worrying about paywalls or broken redirects.
