@@ -2,7 +2,7 @@
 
 A free, 100% static, client-side QR code generator that runs entirely in your browser. No accounts, no subscriptions, no tracking, and no expiring links.
 
-**Live Demo:** [qrforever-ariel-shaphir.ariel-shaphir.workers.dev](https://qrforever-ariel-shaphir.ariel-shaphir.workers.dev/)
+**Live Demo:** [arielshaphir.github.io/Forever-QR](https://arielshaphir.github.io/Forever-QR/)
 
 ## Screenshots
 
@@ -36,7 +36,7 @@ At the NEWTECH expo, while I was working at Enercon Technologies, the QR codes m
 
 - Vanilla HTML, CSS, and JavaScript (zero build step)
 - [`qr-code-styling`](https://github.com/kozakdenys/qr-code-styling) (MIT License) for Canvas and SVG rendering
-- Deployed as static assets on **Cloudflare Workers**
+- Deployed as static assets on **GitHub Pages**
 
 ## Privacy & Transparency
 
@@ -45,3 +45,4 @@ Because this is a purely client-side application, you can inspect the full sourc
 ## License
 
 Released under the [MIT License](LICENSE).
+
