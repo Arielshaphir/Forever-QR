@@ -6,9 +6,10 @@ A free, 100% static, client-side QR code generator that runs entirely in your br
 
 ## Screenshots
 
+
 | Desktop | Mobile |
 | :---: | :---: |
-| ![Forever QR Desktop](screenshots/desktop.png) | ![Forever QR Mobile](screenshots/mobile.png) |
+| ![Forever QR Desktop](./Forever%20QR%20Desktop.PNG) | <img src="./Forever%20QR%20Mobile.jpg" width="220" alt="Forever QR Mobile" /> |
 
 ## Why I Built This
 
