@@ -139,7 +139,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HCGefkRPtVr46HgPN3aQtRKjeVz7LLx2HpN81E9nh9Q=' 'sha256-G+Htuyevnh4K/VFs0Lm6VrGjAchYNPhilCD2c+71bao='; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; manifest-src 'none'; worker-src 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HCGefkRPtVr46HgPN3aQtRKjeVz7LLx2HpN81E9nh9Q=' 'sha256-sU9r+xA3C0miJ9bH2c/9CBdwm2M6serMWb1vWe+cenA='; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; manifest-src 'none'; worker-src 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0ea5e9" />
   <link rel="license" href="#licence" />
@@ -675,6 +675,16 @@
       gap: 8px;
     }
 
+    /* The format a link asked for: outlined, never clicked for you. */
+    .export-grid .btn-requested {
+      outline: 3px solid rgba(14, 165, 233, 0.4);
+      outline-offset: 2px;
+    }
+
+    .notice-strong {
+      font-weight: 600;
+    }
+
     textarea {
       resize: vertical;
       min-height: 84px;
@@ -1199,6 +1209,13 @@
       <!-- Privacy Notice -->
       <div class="card-muted">
         <strong>Privacy:</strong> Your QR code payload is generated locally in your browser and is never sent to our servers.
+        <span id="link-api-note" style="display:block;margin-top:8px;">
+          <strong>Links are not a safe place for a password.</strong> A link can carry the QR content after the
+          <code>#</code> in its address. That part is never sent to a server, but it does stay in the address bar, in
+          this browser's history, in bookmarks and in any synced or shared tab, and it can end up in a screenshot.
+          Treat such a link like the secret it contains, and use the notice's button to remove the fragment from the
+          address bar once the code is made.
+        </span>
       </div>
     </section>
 
@@ -1319,6 +1336,7 @@ The MIT licence text for each of these is the same as the text above, with the c
       logoDataUrl: null,
       payload: '',
       valid: false,
+      linkError: '',
       blockedByContrast: false,
       engineReady: false,
       isDownloading: false
@@ -1372,6 +1390,14 @@ The MIT licence text for each of these is the same as the text above, with the c
       return { ok: true, value: full };
     }
 
+    // A phone field can hold "++972" or "+1 (555) 234-5678"; tel: and SMSTO: accept one leading
+    // plus and digits only, so everything else is dropped and only a leading + is kept.
+    function normalizeTel(raw) {
+      const trimmed = (raw || '').trim();
+      const digits = trimmed.replace(/\D/g, '');
+      return (trimmed.startsWith('+') ? '+' : '') + digits;
+    }
+
     function hasControlChars(s) {
       // Control characters have no escape in the WIFI: payload format, so they are rejected
       // rather than written into the code.
@@ -1413,6 +1439,12 @@ The MIT licence text for each of these is the same as the text above, with the c
         if (!l || l.length > 63 || !/^[A-Za-z0-9-]+$/.test(l) || l.startsWith('-') || l.endsWith('-')) return false;
       }
       return /^[A-Za-z]{2,63}$/.test(labels[labels.length - 1]);
+    }
+
+    // The caption is capped at 40 characters; cutting a surrogate pair in half would leave a
+    // lone surrogate, which becomes a replacement character in the SVG and the PDF.
+    function clampCaption(value) {
+      return String(value || '').slice(0, 40).replace(/[\uD800-\uDBFF]$/, '');
     }
 
     function clearFieldErrors() {
@@ -1632,7 +1664,7 @@ The MIT licence text for each of these is the same as the text above, with the c
       }
 
       if (state.type === 'sms') {
-        const to = $('sms-to').value.replace(/[^\d+]/g, '');
+        const to = normalizeTel($('sms-to').value);
         const msg = $('sms-msg').value;
         if (to.replace(/\D/g, '').length < 6) {
           markInvalid('sms-to');
@@ -1646,7 +1678,7 @@ The MIT licence text for each of these is the same as the text above, with the c
       }
 
       if (state.type === 'phone') {
-        const to = $('phone-to').value.replace(/[^\d+]/g, '');
+        const to = normalizeTel($('phone-to').value);
         if (to.replace(/\D/g, '').length < 6) {
           markInvalid('phone-to');
           return { ok: false, msg: 'Please enter a phone number with at least 6 digits.' };
@@ -1680,23 +1712,51 @@ The MIT licence text for each of these is the same as the text above, with the c
           return { ok: false, msg: 'Please enter an event title.' };
         }
         if (hasControlChars(title) || hasControlChars(loc)) {
-          markInvalid(title ? 'event-loc' : 'event-title');
+          markInvalid(hasControlChars(title) ? 'event-title' : 'event-loc');
           return { ok: false, msg: 'The title and location cannot contain line breaks or control characters.' };
         }
         if (!start) {
           markInvalid('event-start');
           return { ok: false, msg: 'Please choose a start date and time.' };
         }
+        const DT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/;
+        if (!DT.test(start)) {
+          markInvalid('event-start');
+          return { ok: false, msg: 'The start must be a date and time, like 2027-03-15T18:30.' };
+        }
+        if (end && !DT.test(end)) {
+          markInvalid('event-end');
+          return { ok: false, msg: 'The end must be a date and time, like 2027-03-15T19:30.' };
+        }
         if (end && end <= start) {
           markInvalid('event-end');
           return { ok: false, msg: 'The end must be after the start.' };
         }
-        const stamp = (v) => v.replace(/[-:]/g, '') + '00';
+        // Built from the parts, not by stripping characters: a link may hand over a value that
+        // carries seconds, and appending "00" to that produced a 16-digit time no calendar
+        // app can parse.
+        const stamp = (v) => {
+          const m = DT.exec(v);
+          return m[1] + m[2] + m[3] + 'T' + m[4] + m[5] + '00';
+        };
+        // RFC 5545 requires UID and DTSTAMP in every VEVENT; without them Apple Calendar and
+        // Google Calendar can refuse the event or import it without an identity. The UID is
+        // derived from the content so re-generating the same code gives the same event
+        // instead of a duplicate.
+        const uidSeed = title + '\u0001' + start + '\u0001' + end + '\u0001' + loc;
+        let hash = 0x811c9dc5;
+        for (const byte of encoder.encode(uidSeed)) {
+          hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
+        }
+        const nowUtc = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
         const lines = [
           'BEGIN:VCALENDAR',
           'VERSION:2.0',
           'PRODID:-//Forever QR//EN',
+          'CALSCALE:GREGORIAN',
           'BEGIN:VEVENT',
+          'UID:forever-qr-' + hash.toString(16).padStart(8, '0') + '@forever-qr.invalid',
+          'DTSTAMP:' + nowUtc,
           'SUMMARY:' + escapeVCard(title),
           'DTSTART:' + stamp(start),
           end ? 'DTEND:' + stamp(end) : '',
@@ -1870,6 +1930,17 @@ The MIT licence text for each of these is the same as the text above, with the c
         warnEl.classList.add('hidden');
       }
 
+      if (state.linkError) {
+        state.valid = false;
+        state.payload = '';
+        msgEl.textContent = state.linkError;
+        msgEl.classList.remove('hidden');
+        showPlaceholder('This link could not be read. Nothing was generated from it.');
+        $('byte-info').textContent = '';
+        setDownloadEnabled(false);
+        return;
+      }
+
       if (!res.ok) {
         state.valid = false;
         state.payload = '';
@@ -1986,7 +2057,7 @@ The MIT licence text for each of these is the same as the text above, with the c
     });
 
     $('caption-text').addEventListener('input', (e) => {
-      state.caption = e.target.value.slice(0, 40);
+      state.caption = clampCaption(e.target.value);
       render();
     });
 
@@ -2600,7 +2671,14 @@ The MIT licence text for each of these is the same as the text above, with the c
         parts.push('<rect x="0" y="0" width="' + w + '" height="' + h + '" rx="' + m.radius + '" fill="' + state.bg + '"/>');
       }
       parts.push('<g transform="translate(' + m.pad + ',' + m.pad + ')">' + inner + '</g>');
-      parts.push('<text x="' + w / 2 + '" y="' + (m.pad + size + m.band / 2) + '" text-anchor="middle" dominant-baseline="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="' + m.font + '" font-weight="600" fill="' + ink + '">' + escapeXml(caption) + '</text>');
+      // The raster exports squeeze the caption to the frame width with fillText's maxWidth.
+      // SVG text does not wrap or shrink, so a long caption ran past the border; the same
+      // limit is applied here by forcing the rendered length when the text would overflow.
+      const textWidth = w - m.pad * 2;
+      const fitted = caption.length * m.font * 0.55 > textWidth
+        ? ' textLength="' + textWidth + '" lengthAdjust="spacingAndGlyphs"'
+        : '';
+      parts.push('<text x="' + w / 2 + '" y="' + (m.pad + size + m.band / 2) + '" text-anchor="middle" dominant-baseline="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="' + m.font + '" font-weight="600" fill="' + ink + '"' + fitted + '>' + escapeXml(caption) + '</text>');
       if (!state.transparent) {
         parts.push('<rect x="1" y="1" width="' + (w - 2) + '" height="' + (h - 2) + '" rx="' + m.radius + '" fill="none" stroke="' + ink + '" stroke-width="' + m.stroke + '"/>');
       }
@@ -2731,20 +2809,64 @@ The MIT licence text for each of these is the same as the text above, with the c
     const SENSITIVE_PARAM_KEYS = ['url', 'text', 'ssid', 'pass', 'name', 'phone', 'email',
       'cc', 'to', 'subject', 'msg', 'lat', 'lng', 'title', 'loc', 'caption'];
 
-    function updateLinkNotice(params) {
-      const sensitive = SENSITIVE_PARAM_KEYS.some((key) => {
-        const value = params.get(key);
-        return value !== null && value !== '';
+    // Names what a link is carrying, so the warning is concrete rather than generic: a Wi-Fi
+    // password in a fragment is a password that will sit in browser history and sync.
+    const EXPOSED_LABELS = [
+      ['pass', 'a Wi-Fi password'],
+      ['ssid', 'a network name'],
+      ['text', 'the text of the code'],
+      ['msg', 'a message'],
+      ['phone', 'a phone number'],
+      ['to', 'a phone number or address'],
+      ['email', 'an email address'],
+      ['name', 'a contact name'],
+      ['subject', 'an email subject'],
+      ['url', 'a link'],
+      ['title', 'an event title'],
+      ['loc', 'an event location'],
+      ['lat', 'a map location'],
+      ['lng', 'a map location'],
+      ['caption', 'a caption']
+    ];
+
+    function listExposed(params) {
+      const seen = [];
+      EXPOSED_LABELS.forEach((pair) => {
+        const value = params.get(pair[0]);
+        if (value !== null && value !== '' && !seen.includes(pair[1])) seen.push(pair[1]);
       });
+      return seen;
+    }
+
+    // Anything that looks like user:pass@ in a URL field is a credential the code itself will
+    // hand to whoever scans it.
+    function urlHasCredentials(value) {
+      return !!value && /^[a-z][a-z0-9+.-]*:\/\/[^/?#@\s]+@/i.test(value);
+    }
+
+    function highlightRequestedFormat() {
+      ['png', 'jpeg', 'webp', 'svg', 'pdf'].forEach((fmt) => {
+        const btn = $('dl-' + fmt);
+        if (btn) btn.classList.toggle('btn-requested', requestedFormat === fmt);
+      });
+    }
+
+    function updateLinkNotice(params) {
+      const exposed = listExposed(params);
+      const credentialUrl = urlHasCredentials(params.get('url') || '');
       const parts = [];
-      if (sensitive) {
-        parts.push('This link contains QR content in its URL fragment. It was not sent to a server, but it remains in the address bar and may stay in browser history or bookmarks. Treat the link as sensitive.');
+      if (exposed.length) {
+        parts.push('This link carries ' + exposed.join(', ') + ' in its URL fragment. Nothing was sent to a server, but the fragment stays in the address bar, in this browser\'s history, in bookmarks and in any synced tab, and a screenshot captures it. Use the button to remove it from the address bar once the code is made.');
+      }
+      if (credentialUrl) {
+        parts.push('The link\'s URL also contains a username and password before the @, which every person who scans the finished code can read.');
       }
       if (requestedFormat) {
-        parts.push('The link requested a ' + requestedFormat.toUpperCase() + ' download. Nothing was downloaded automatically; use the button only if you expected this file.');
+        parts.push('This link asks for a ' + requestedFormat.toUpperCase() + ' download. Nothing is downloaded automatically: the ' + requestedFormat.toUpperCase() + ' button is outlined below and the prompt above needs your click.');
       }
       const notice = $('link-notice');
       const button = $('requested-download');
+      highlightRequestedFormat();
       if (!parts.length) {
         notice.classList.add('hidden');
         $('link-notice-text').textContent = '';
@@ -2754,7 +2876,7 @@ The MIT licence text for each of these is the same as the text above, with the c
       $('link-notice-text').textContent = parts.join(' ');
       notice.classList.remove('hidden');
       if (requestedFormat) {
-        button.textContent = 'Download ' + requestedFormat.toUpperCase();
+        button.textContent = 'Download ' + requestedFormat.toUpperCase() + ' (this link asked for it)';
         button.classList.remove('hidden');
         button.disabled = !state.valid || state.blockedByContrast || !state.engineReady || state.isDownloading;
       } else {
@@ -2802,15 +2924,26 @@ The MIT licence text for each of these is the same as the text above, with the c
       'shape', 'frame', 'center', 'fg', 'bg', 'grad', 'g1', 'g2', 'eye', 'caption', 'size',
       'transparent', 'preset', 'format'];
 
+    // A fragment is one of three things: a query-like link for this page, an in-page anchor
+    // such as #licence, or nothing. Only the first kind is allowed to touch the form, and it
+    // always resets the form first so a pasted link can never inherit the previous code.
+    function fragmentKind(params, raw) {
+      if (!raw) return 'empty';
+      if (raw.indexOf('=') !== -1) return 'api';
+      return PARAM_KEYS.some((key) => params.has(key)) ? 'api' : 'anchor';
+    }
+
     function applyUrlParams() {
+      const raw = window.location.hash.replace(/^#/, '');
       let params;
       try {
         // The fragment is never sent to a server, so passwords and phone numbers stay local.
-        params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        params = new URLSearchParams(raw);
       } catch (err) {
-        return false;
+        return 'anchor';
       }
-      if (!PARAM_KEYS.some((key) => params.has(key))) return false;
+      const kind = fragmentKind(params, raw);
+      if (kind !== 'api') return kind;
       resetLinkState();
       // Enumerated values and colors are trimmed; free text is used exactly as given, because a
       // trailing space can be part of a Wi-Fi password or a message.
@@ -2861,7 +2994,7 @@ The MIT licence text for each of these is the same as the text above, with the c
       }
       const caption = getText('caption');
       if (caption !== null) {
-        state.caption = caption.slice(0, 40);
+        state.caption = clampCaption(caption);
         put('caption-text', state.caption);
       }
       const size = Number(get('size'));
@@ -2903,6 +3036,13 @@ The MIT licence text for each of these is the same as the text above, with the c
       if (type && TYPES.includes(type)) {
         const tab = document.querySelector('.tab-btn[data-type="' + type + '"]');
         if (tab) activateTab(tab, true);
+      } else if (type) {
+        // An unknown type used to be dropped silently, which left the code that was already
+        // on screen looking like the one the link asked for. Now nothing is generated from
+        // the link until the user picks a tab: the one-shot flag makes the next render show
+        // the error instead of a code, and any real interaction clears it.
+        state.linkError = 'This link asked for an unknown content type ("' + type + '"). Nothing was generated from it. Choose a tab above to start again.';
+        setTimeout(() => { state.linkError = ''; }, 0);
       }
 
       syncStyleUi();
@@ -2910,7 +3050,7 @@ The MIT licence text for each of these is the same as the text above, with the c
       const format = get('format');
       if (format && FORMATS.includes(format)) requestedFormat = format;
       updateLinkNotice(params);
-      return true;
+      return 'api';
     }
 
     // A new fragment pasted into an open tab does not reload the page, so it is applied here too.
@@ -2920,15 +3060,19 @@ The MIT licence text for each of these is the same as the text above, with the c
 
     $('clear-fragment').addEventListener('click', () => {
       requestedFormat = null;
+      // replaceState keeps the page and the code exactly as they are and drops only the
+      // fragment, so pasting a new link afterwards still fires hashchange and is applied.
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
       updateLinkNotice(new URLSearchParams());
     });
 
     window.addEventListener('hashchange', () => {
-      // applyUrlParams() ends with syncStyleUi(); a programmatic value set fires no input event,
-      // so the code itself has to be rebuilt here. Re-apply the notice afterwards so the
-      // requested-download button reflects the freshly rendered code.
-      if (applyUrlParams()) {
+      // A new fragment pasted into an open tab does not reload the page. Every API fragment
+      // resets the form first, so nothing from the previous code (caption, tab, colours,
+      // logo, notice) can survive into a code that is meant to be a different one.
+      // applyUrlParams() ends with syncStyleUi(); a programmatic value set fires no input
+      // event, so the code has to be rebuilt here.
+      if (applyUrlParams() === 'api') {
         render();
         updateLinkNotice(new URLSearchParams(window.location.hash.replace(/^#/, '')));
       }
@@ -2939,7 +3083,7 @@ The MIT licence text for each of these is the same as the text above, with the c
       // The engine is inline above, so it is available here or the page is broken.
       if (typeof QRCodeStyling !== 'undefined') {
         markEngineReady();
-        if (applied) updateLinkNotice(new URLSearchParams(window.location.hash.replace(/^#/, '')));
+        if (applied === 'api') updateLinkNotice(new URLSearchParams(window.location.hash.replace(/^#/, '')));
       } else {
         markEngineFailed();
       }
