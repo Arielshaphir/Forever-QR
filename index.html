@@ -85,11 +85,17 @@
      code), and a light ink on a transparent background now shows a warning with its contrast
      against white. The quiet zone is at least four modules at every export size, derived from
      the module count instead of a fixed percentage. The link API reads its parameters from the
-     URL fragment, so a password never reaches a server log or the browser history, and it
+     URL fragment, so a password never reaches a server log, and it
      keeps leading and trailing spaces in free text instead of trimming them. A caption no
      longer leaves a stale code on screen after the content is cleared, vCards carry a
      structured N line, and the stale "loading the engine" placeholder is gone.
-  10. Logo upload limits and failure handling. Width and height are read from the file header
+  10. Link API safety: a format parameter no longer downloads by itself; it offers a
+     download button that needs a click. Links carrying content show a notice that the
+     fragment, while never sent to a server, remains in the address bar and browser
+     history, with a button to remove it. Credential-bearing URLs warn before export,
+     applying a new fragment resets stale state first, and sensitive fields disable
+     autocomplete and spellcheck.
+  11. Logo upload limits and failure handling. Width and height are read from the file header
      before anything is decoded, so an oversized image is refused without the browser ever
      allocating its pixels. Limits: 20 MB file, 4096 px per side, 16 megapixels total.
      Decode, canvas and encode failures each show a message instead of failing silently.
@@ -100,9 +106,10 @@
   FOREVER QR LINK API - for AI agents and scripts
 
   Every parameter is optional and is read from the URL fragment (everything after "#") on
-  load; the page builds the code and renders it immediately, with no clicks. The fragment is
-  never sent to a server, so a Wi-Fi password or a phone number stays in the browser - which
-  is the whole point of this tool. Encode values with encodeURIComponent, and write a literal
+  load; the page builds the code and renders it immediately. The fragment is never sent to
+  a server, but it does remain in the address bar and browser history, so treat a link
+  containing a password or phone number as sensitive. The page shows a notice for such
+  links and offers a button to remove the fragment from the address bar. Encode values with encodeURIComponent, and write a literal
   "#" inside a value (a color) as %23. Text values are used exactly as given: leading and
   trailing spaces are kept, because they can be part of a password.
 
@@ -122,7 +129,7 @@
     g1, g2    gradient start and end colors          eye    #rrggbb or "same"
     caption   caption frame text                     size   256 | 512 | 1024 | 2048 | 4096
     transparent  1 for a transparent background      preset classic | ocean | midnight | candy | forest
-    format    png | jpeg | webp | svg | pdf, downloaded once the code is ready
+    format    png | jpeg | webp | svg | pdf, offered as a download button (never automatic)
 
   Example:
     #type=wifi&ssid=Office&pass=secret&auth=WPA&shape=rounded&grad=linear&g1=%230f172a&g2=%230369a1
@@ -132,7 +139,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HCGefkRPtVr46HgPN3aQtRKjeVz7LLx2HpN81E9nh9Q=' 'sha256-vOHCc/Ct8HBfoVB3vwShi+vfM4S1FZTKtigeLHnwNLE='; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; manifest-src 'none'; worker-src 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HCGefkRPtVr46HgPN3aQtRKjeVz7LLx2HpN81E9nh9Q=' 'sha256-G+Htuyevnh4K/VFs0Lm6VrGjAchYNPhilCD2c+71bao='; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; manifest-src 'none'; worker-src 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0ea5e9" />
   <link rel="license" href="#licence" />
@@ -551,6 +558,28 @@
     }
 
     .hint-warn { color: var(--warn-ink); }
+
+    .notice-inner {
+      background: #fffbeb;
+      border-color: #fde68a;
+      color: #92400e;
+    }
+
+    .notice-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .warning-msg {
+      margin-top: 12px;
+      border-radius: var(--radius-md);
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+    }
     .hint-ok { color: var(--ok-ink); }
     .hint-err { color: var(--danger-ink); font-weight: 500; }
 
@@ -718,7 +747,9 @@
     }
 
     .btn:disabled {
-      opacity: 0.4;
+      opacity: 0.45;
+      filter: grayscale(1);
+      box-shadow: none;
       cursor: not-allowed;
     }
 
@@ -819,6 +850,16 @@
     </div>
   </div>
 
+  <div id="link-notice" class="lib-banner hidden" role="status">
+    <div class="lib-banner-inner notice-inner">
+      <span id="link-notice-text"></span>
+      <span class="notice-actions">
+        <button type="button" id="requested-download" class="btn btn-primary btn-sm hidden" disabled>Download</button>
+        <button type="button" id="clear-fragment" class="btn btn-secondary btn-sm">Remove link data from address bar</button>
+      </span>
+    </div>
+  </div>
+
   <main class="main-grid">
     <!-- Controls & Forms -->
     <section class="stack">
@@ -840,7 +881,7 @@
         <div id="form-url" role="tabpanel" aria-labelledby="tab-url" class="field-group">
           <div class="field">
             <label for="url-input">Website URL (http/https, supports localhost &amp; intranet)</label>
-            <input id="url-input" type="text" placeholder="https://example.com" value="https://example.com" />
+            <input id="url-input" type="text" placeholder="https://example.com" value="https://example.com" autocomplete="off" spellcheck="false" />
           </div>
         </div>
 
@@ -848,7 +889,7 @@
         <div id="form-wifi" role="tabpanel" aria-labelledby="tab-wifi" class="field-group hidden">
           <div class="field">
             <label for="wifi-ssid">Network Name (SSID, max 32 bytes)</label>
-            <input id="wifi-ssid" type="text" placeholder="MyOfficeWiFi" />
+            <input id="wifi-ssid" type="text" placeholder="MyOfficeWiFi" autocomplete="off" spellcheck="false" />
           </div>
           <div class="grid-2">
             <div class="field">
@@ -860,7 +901,7 @@
             </div>
             <div class="field">
               <label for="wifi-pass">Password</label>
-              <input id="wifi-pass" type="password" placeholder="••••••••" />
+              <input id="wifi-pass" type="password" placeholder="••••••••" autocomplete="off" spellcheck="false" />
             </div>
           </div>
           <label class="checkbox-row">
@@ -874,16 +915,16 @@
           <div class="grid-2">
             <div class="field">
               <label for="vcard-name">Full Name</label>
-              <input id="vcard-name" type="text" placeholder="Alex Rivera" />
+              <input id="vcard-name" type="text" placeholder="Alex Rivera" autocomplete="off" spellcheck="false" />
             </div>
             <div class="field">
               <label for="vcard-phone">Phone (min 6 digits)</label>
-              <input id="vcard-phone" type="tel" placeholder="+1 555 234 5678" />
+              <input id="vcard-phone" type="tel" placeholder="+1 555 234 5678" autocomplete="off" spellcheck="false" />
             </div>
           </div>
           <div class="field">
             <label for="vcard-email">Email</label>
-            <input id="vcard-email" type="email" placeholder="alex@company.com" />
+            <input id="vcard-email" type="email" placeholder="alex@company.com" autocomplete="off" spellcheck="false" />
           </div>
           <p class="hint">Scope: Name, phone, and email only (RFC 2425 line-folded at 75 octets).</p>
         </div>
@@ -893,11 +934,11 @@
           <div class="grid-3">
             <div class="field">
               <label for="wa-cc">Country Code</label>
-              <input id="wa-cc" type="text" value="972" />
+              <input id="wa-cc" type="text" value="972" autocomplete="off" spellcheck="false" />
             </div>
             <div class="field">
               <label for="wa-phone">Phone Number</label>
-              <input id="wa-phone" type="tel" placeholder="050-123-4567" />
+              <input id="wa-phone" type="tel" placeholder="050-123-4567" autocomplete="off" spellcheck="false" />
             </div>
           </div>
           <p id="wa-preview" class="hint"></p>
@@ -907,18 +948,18 @@
         <div id="form-email" role="tabpanel" aria-labelledby="tab-email" class="field-group hidden">
           <div class="field">
             <label for="email-to">Recipient Email</label>
-            <input id="email-to" type="email" placeholder="hello@example.com" />
+            <input id="email-to" type="email" placeholder="hello@example.com" autocomplete="off" spellcheck="false" />
           </div>
           <div class="field">
             <label for="email-subject">Subject (optional)</label>
-            <input id="email-subject" type="text" placeholder="Quick question" />
+            <input id="email-subject" type="text" placeholder="Quick question" autocomplete="off" spellcheck="false" />
           </div>
         </div>
 
         <div id="form-text" role="tabpanel" aria-labelledby="tab-text" class="field-group hidden">
           <div class="field">
             <label for="text-input">Text</label>
-            <textarea id="text-input" rows="4" placeholder="Any text you want in the code"></textarea>
+            <textarea id="text-input" rows="4" placeholder="Any text you want in the code" autocomplete="off" spellcheck="false"></textarea>
           </div>
         </div>
 
@@ -926,11 +967,11 @@
           <div class="grid-2">
             <div class="field">
               <label for="sms-to">Phone Number</label>
-              <input id="sms-to" type="tel" placeholder="+1 555 234 5678" />
+              <input id="sms-to" type="tel" placeholder="+1 555 234 5678" autocomplete="off" spellcheck="false" />
             </div>
             <div class="field">
               <label for="sms-msg">Message (optional)</label>
-              <input id="sms-msg" type="text" placeholder="Hello" />
+              <input id="sms-msg" type="text" placeholder="Hello" autocomplete="off" spellcheck="false" />
             </div>
           </div>
         </div>
@@ -938,7 +979,7 @@
         <div id="form-phone" role="tabpanel" aria-labelledby="tab-phone" class="field-group hidden">
           <div class="field">
             <label for="phone-to">Phone Number</label>
-            <input id="phone-to" type="tel" placeholder="+1 555 234 5678" />
+            <input id="phone-to" type="tel" placeholder="+1 555 234 5678" autocomplete="off" spellcheck="false" />
           </div>
         </div>
 
@@ -946,11 +987,11 @@
           <div class="grid-2">
             <div class="field">
               <label for="geo-lat">Latitude</label>
-              <input id="geo-lat" type="text" inputmode="decimal" placeholder="32.6996" />
+              <input id="geo-lat" type="text" inputmode="decimal" placeholder="32.6996" autocomplete="off" spellcheck="false" />
             </div>
             <div class="field">
               <label for="geo-lng">Longitude</label>
-              <input id="geo-lng" type="text" inputmode="decimal" placeholder="35.3035" />
+              <input id="geo-lng" type="text" inputmode="decimal" placeholder="35.3035" autocomplete="off" spellcheck="false" />
             </div>
           </div>
         </div>
@@ -958,7 +999,7 @@
         <div id="form-event" role="tabpanel" aria-labelledby="tab-event" class="field-group hidden">
           <div class="field">
             <label for="event-title">Event Title</label>
-            <input id="event-title" type="text" placeholder="Team meeting" />
+            <input id="event-title" type="text" placeholder="Team meeting" autocomplete="off" spellcheck="false" />
           </div>
           <div class="grid-2">
             <div class="field">
@@ -972,12 +1013,13 @@
           </div>
           <div class="field">
             <label for="event-loc">Location (optional)</label>
-            <input id="event-loc" type="text" placeholder="Meeting room 2" />
+            <input id="event-loc" type="text" placeholder="Meeting room 2" autocomplete="off" spellcheck="false" />
           </div>
         </div>
 
         <!-- Single source-of-truth validation banner -->
         <div id="validation-msg" role="alert" class="validation-msg hidden"></div>
+        <div id="security-warning" role="status" class="warning-msg hidden"></div>
       </div>
 
       <!-- Style, Shapes & Logo -->
@@ -1145,7 +1187,7 @@
           <p class="hint">Photos are fine: they are resized on your device automatically. Limits: 20 MB, 4096 px per side and 16 megapixels. SVG and HEIC files are not supported. Adding a logo enforces Error Correction Level H (30%).</p>
           <div class="field">
             <label for="caption-text">Caption Frame (optional)</label>
-            <input id="caption-text" type="text" maxlength="40" placeholder="Scan me" />
+            <input id="caption-text" type="text" maxlength="40" placeholder="Scan me" autocomplete="off" spellcheck="false" />
           </div>
           <p class="hint">Leave empty for no frame. A caption adds a border and this line under the code in every export.</p>
           <p id="logo-error" class="hint hint-err hidden" role="alert"></p>
@@ -1408,8 +1450,8 @@ The MIT licence text for each of these is the same as the text above, with the c
     };
 
     function applyPresetState(name) {
+      if (!Object.prototype.hasOwnProperty.call(PRESETS, name)) return false;
       const preset = PRESETS[name];
-      if (!preset) return false;
       state.dotsStyle = preset.dots;
       state.cornerStyle = preset.frame;
       state.cornerDotStyle = preset.center;
@@ -1484,7 +1526,10 @@ The MIT licence text for each of these is the same as the text above, with the c
             markInvalid('url-input');
             return { ok: false, msg: 'Only http and https URLs are supported.' };
           }
-          return { ok: true, payload: u.toString() };
+          const warning = (u.username || u.password)
+            ? 'Warning: this URL contains a username or password. Anyone who scans the QR code can read it. Remove the credentials unless you deliberately want to share them.'
+            : '';
+          return { ok: true, payload: u.toString(), warning };
         } catch {
           markInvalid('url-input');
           return { ok: false, msg: 'Invalid URL format. Include https:// or http://.' };
@@ -1720,6 +1765,8 @@ The MIT licence text for each of these is the same as the text above, with the c
       ['dl-png', 'dl-jpeg', 'dl-webp', 'dl-svg', 'dl-pdf', 'm-dl-png', 'm-dl-svg'].forEach((id) => {
         $(id).disabled = !enabled || state.isDownloading;
       });
+      const requested = $('requested-download');
+      if (requested) requested.disabled = !enabled || state.isDownloading || !requestedFormat;
     }
 
     function gradientSpec() {
@@ -1814,6 +1861,14 @@ The MIT licence text for each of these is the same as the text above, with the c
       syncPresetChips();
       const res = buildPayload();
       const msgEl = $('validation-msg');
+      const warnEl = $('security-warning');
+      if (res.warning) {
+        warnEl.textContent = res.warning;
+        warnEl.classList.remove('hidden');
+      } else {
+        warnEl.textContent = '';
+        warnEl.classList.add('hidden');
+      }
 
       if (!res.ok) {
         state.valid = false;
@@ -2664,11 +2719,6 @@ The MIT licence text for each of these is the same as the text above, with the c
       state.engineReady = true;
       $('lib-error-banner').classList.add('hidden');
       render();
-      if (pendingFormat) {
-        const format = pendingFormat;
-        pendingFormat = null;
-        setTimeout(() => download(format), 400);
-      }
     }
 
     $('lib-retry-btn').addEventListener('click', () => window.location.reload());
@@ -2676,7 +2726,74 @@ The MIT licence text for each of these is the same as the text above, with the c
     // The library is inline, so its load/error events never fire. Readiness is handled by the
     // DOMContentLoaded check below and the 5s watchdog that follows it.
 
-    let pendingFormat = null;
+    let requestedFormat = null;
+
+    const SENSITIVE_PARAM_KEYS = ['url', 'text', 'ssid', 'pass', 'name', 'phone', 'email',
+      'cc', 'to', 'subject', 'msg', 'lat', 'lng', 'title', 'loc', 'caption'];
+
+    function updateLinkNotice(params) {
+      const sensitive = SENSITIVE_PARAM_KEYS.some((key) => {
+        const value = params.get(key);
+        return value !== null && value !== '';
+      });
+      const parts = [];
+      if (sensitive) {
+        parts.push('This link contains QR content in its URL fragment. It was not sent to a server, but it remains in the address bar and may stay in browser history or bookmarks. Treat the link as sensitive.');
+      }
+      if (requestedFormat) {
+        parts.push('The link requested a ' + requestedFormat.toUpperCase() + ' download. Nothing was downloaded automatically; use the button only if you expected this file.');
+      }
+      const notice = $('link-notice');
+      const button = $('requested-download');
+      if (!parts.length) {
+        notice.classList.add('hidden');
+        $('link-notice-text').textContent = '';
+        button.classList.add('hidden');
+        return;
+      }
+      $('link-notice-text').textContent = parts.join(' ');
+      notice.classList.remove('hidden');
+      if (requestedFormat) {
+        button.textContent = 'Download ' + requestedFormat.toUpperCase();
+        button.classList.remove('hidden');
+        button.disabled = !state.valid || state.blockedByContrast || !state.engineReady || state.isDownloading;
+      } else {
+        button.classList.add('hidden');
+      }
+    }
+
+    function resetLinkState() {
+      const defaults = {
+        'url-input': 'https://example.com', 'text-input': '', 'wifi-ssid': '', 'wifi-pass': '',
+        'vcard-name': '', 'vcard-phone': '', 'vcard-email': '', 'wa-cc': '972', 'wa-phone': '',
+        'email-to': '', 'email-subject': '', 'sms-to': '', 'sms-msg': '', 'phone-to': '',
+        'geo-lat': '', 'geo-lng': '', 'event-title': '', 'event-start': '', 'event-end': '',
+        'event-loc': '', 'caption-text': ''
+      };
+      Object.keys(defaults).forEach((id) => { $(id).value = defaults[id]; });
+      $('wifi-auth').value = 'WPA';
+      $('wifi-hidden').checked = false;
+      $('transparent-bg').checked = false;
+      $('export-size').value = '1024';
+      Object.assign(state, {
+        type: 'url', fg: '#0f172a', bg: '#ffffff', dotsStyle: 'square',
+        cornerStyle: 'square', cornerDotStyle: 'square', eyeColor: '#0f172a',
+        eyeFollow: true, gradientOn: false, gradientType: 'linear',
+        gradFrom: '#0f172a', gradTo: '#0369a1', exportSize: 1024,
+        transparent: false, caption: '', logoDataUrl: null
+      });
+      invalidateLogoLoad();
+      $('logo-input').value = '';
+      setGallerySelection(null);
+      $('clear-logo').classList.add('hidden');
+      $('svg-logo-warn').classList.add('hidden');
+      $('logo-error').classList.add('hidden');
+      $('logo-error').textContent = '';
+      requestedFormat = null;
+      const urlTab = document.querySelector('.tab-btn[data-type="url"]');
+      if (urlTab) activateTab(urlTab, true);
+      updatePrintHint();
+    }
 
     // Reads the link API described in the head comment and the meta tags, fills the form and
     // the style panel, and lets the normal render path draw the code.
@@ -2694,6 +2811,7 @@ The MIT licence text for each of these is the same as the text above, with the c
         return false;
       }
       if (!PARAM_KEYS.some((key) => params.has(key))) return false;
+      resetLinkState();
       // Enumerated values and colors are trimmed; free text is used exactly as given, because a
       // trailing space can be part of a Wi-Fi password or a message.
       const get = (k) => {
@@ -2708,7 +2826,7 @@ The MIT licence text for each of these is the same as the text above, with the c
       };
 
       const preset = get('preset');
-      if (preset && PRESETS[preset]) applyPresetState(preset);
+      if (preset) applyPresetState(preset);
 
       const shape = get('shape');
       if (shape && SHAPES.includes(shape)) state.dotsStyle = shape;
@@ -2790,22 +2908,38 @@ The MIT licence text for each of these is the same as the text above, with the c
       syncStyleUi();
 
       const format = get('format');
-      if (format && FORMATS.includes(format)) pendingFormat = format;
+      if (format && FORMATS.includes(format)) requestedFormat = format;
+      updateLinkNotice(params);
       return true;
     }
 
     // A new fragment pasted into an open tab does not reload the page, so it is applied here too.
+    $('requested-download').addEventListener('click', () => {
+      if (requestedFormat) download(requestedFormat);
+    });
+
+    $('clear-fragment').addEventListener('click', () => {
+      requestedFormat = null;
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      updateLinkNotice(new URLSearchParams());
+    });
+
     window.addEventListener('hashchange', () => {
       // applyUrlParams() ends with syncStyleUi(); a programmatic value set fires no input event,
-      // so the code itself has to be rebuilt here.
-      if (applyUrlParams()) render();
+      // so the code itself has to be rebuilt here. Re-apply the notice afterwards so the
+      // requested-download button reflects the freshly rendered code.
+      if (applyUrlParams()) {
+        render();
+        updateLinkNotice(new URLSearchParams(window.location.hash.replace(/^#/, '')));
+      }
     });
 
     window.addEventListener('DOMContentLoaded', () => {
-      applyUrlParams();
+      const applied = applyUrlParams();
       // The engine is inline above, so it is available here or the page is broken.
       if (typeof QRCodeStyling !== 'undefined') {
         markEngineReady();
+        if (applied) updateLinkNotice(new URLSearchParams(window.location.hash.replace(/^#/, '')));
       } else {
         markEngineFailed();
       }
