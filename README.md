@@ -1,19 +1,14 @@
 # Forever QR
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-0f172a?style=flat-square&logo=opensourceinitiative&logoColor=white)](LICENSE)
-[![GitHub Pages](https://img.shields.io/badge/deployed-GitHub%20Pages-14a5e8?style=flat-square&logo=githubpages&logoColor=white)](https://arielshaphir.github.io/Forever-QR/)
-[![Client-side only](https://img.shields.io/badge/100%25-client--side-13b7a6?style=flat-square&logo=javascript&logoColor=white)](#privacy--transparency)
-
-A free, 100% static, client-side QR code generator that runs entirely in your browser. No accounts, no subscriptions, no tracking, and no expiring links.
+A free, 100% static, client-side QR code generator that runs entirely in your browser. No accounts, no subscriptions, no tracking, no expiring links, and no third-party requests at all: the QR engine ships inside the page, so a Wi-Fi password or a phone number never leaves your device.
 
 **Live Demo:** [arielshaphir.github.io/Forever-QR](https://arielshaphir.github.io/Forever-QR/)
 
 ## Screenshots
 
-
 | Desktop | Mobile |
 | :---: | :---: |
-| ![Forever QR Desktop](./Forever%20QR%20Desktop.PNG) | <img src="./Forever%20QR%20Mobile.jpg" width="220" alt="Forever QR Mobile" /> |
+| ![Forever QR Desktop](./Forever%20QR%20Desktop.PNG) | ![Forever QR Mobile](./Forever%20QR%20Mobile.jpg) |
 
 ## Why I Built This
 
@@ -22,30 +17,61 @@ At the NEWTECH expo, while I was working at Enercon Technologies, the QR codes m
 ## Features
 
 - **100% Static QR Codes:** Your data is encoded directly into the QR matrix. Once generated, the code cannot expire or be redirected.
-- **Client-Side Only:** All QR generation and image exports happen locally in your browser with no backend server.
-- **5 Supported Content Types:**
+- **Client-Side Only:** All QR generation and image exports happen locally in your browser with no backend server. The page makes no network requests: the QR engine is embedded, and a Content-Security-Policy meta tag blocks anything outbound.
+- **10 Content Types:**
   - Website URL (with validation)
+  - Plain text
   - Wi-Fi (WPA/WPA2/WPA3, WEP, Open, and hidden networks)
-  - vCard (Contact card with proper formatting)
+  - vCard 3.0 contact card (structured `N:` and `FN:` lines)
   - WhatsApp (with automatic country code and leading-zero normalization)
-  - Email (`mailto:` with optional subject and body)
-- **Print-Ready Exports:** Download high-resolution PNG (1024px) or vector SVG files.
+  - Email (`mailto:` with optional subject)
+  - SMS (`smsto:` with message)
+  - Phone number
+  - Location (geo coordinates)
+  - Calendar event (title, start, end, location)
+- **Print-Ready Exports:** PNG, JPEG, WebP, vector SVG and a single-page PDF, at 256, 512, 1024, 2048 or 4096 px. Optional transparent background (PNG, WebP, SVG keep the alpha; JPEG and PDF flatten it onto the code's own background colour so a light-on-dark design still scans), and an optional caption frame drawn onto the raster exports and wrapped around the SVG. Every export keeps a quiet zone of at least four modules, computed from the module count rather than a fixed percentage.
 - **Customization & Readability:**
-  - Five module styles (`square`, `rounded`, `extra-rounded`, `dots`, `classy-rounded`)
-  - Corner frame (square, extra rounded, circle) and corner center (square, circle) styles, plus an optional separate corner color
-  - Solid body color or a linear/radial gradient, with WCAG contrast checking on every color in use
-  - Optional center logo upload, or one of ten built-in generic icons (Tabler Icons, MIT; no brand marks); either one locks error correction to Level H for scannability
+  - Module shapes (`square`, `rounded`, `extra-rounded`, `dots`, `classy-rounded`), corner frames (`square`, `extra-rounded`, `circle`), corner centres (`square`, `circle`), a separate corner colour, and a linear or radial gradient body colour
+  - Five style presets (Classic, Ocean, Midnight, Candy, Forest)
+  - Built-in WCAG contrast checking against the worst of the active colours: an unreadable combination blocks the download, and a light-on-dark or light-on-transparent combination warns you to test-scan first
+  - Optional center logo, either an upload (PNG / JPEG / WebP, size-checked from the file header before decoding) or one of ten built-in icons drawn from inline SVG. Adding a logo locks error correction to Level H.
+- **Link API for AI Agents and Scripts:** A URL can build and render a complete code with no clicks. Parameters go in the URL fragment, so they are never sent to a server or written to an access log.
 - **Responsive Design:** Built to work cleanly on both phone and desktop.
+
+## Link API
+
+Append parameters after `#`, not `?`. The fragment stays in the browser: it is never sent in a request, so a password or a phone number in a link is not exposed to any server or access log. Values are URI-encoded; a literal `#` inside a value (a colour) is written `%23`. Free-text values are used exactly as given, leading and trailing spaces included.
+
+```
+https://arielshaphir.github.io/Forever-QR/#type=wifi&ssid=Office&pass=secret&auth=WPA&shape=rounded&grad=linear&g1=%230f172a&g2=%230369a1
+```
+
+| Parameter | Meaning |
+| :--- | :--- |
+| `type` | `url` \| `text` \| `wifi` \| `vcard` \| `whatsapp` \| `email` \| `sms` \| `phone` \| `geo` \| `event` |
+| `url`, `text` | Content for `type=url` and `type=text` |
+| `ssid`, `pass`, `auth`, `hidden` | Wi-Fi name, password, `WPA` (default) or `nopass`, and `1` for a hidden network |
+| `name`, `phone`, `email` | vCard fields; `phone` is also used by the WhatsApp and phone types, `email` by the email type |
+| `cc`, `to`, `subject`, `msg` | WhatsApp country code; email, SMS or phone target; email subject; SMS message |
+| `lat`, `lng` | Location for `type=geo` |
+| `title`, `start`, `end`, `loc` | Calendar event fields, dates as `YYYY-MM-DDTHH:MM` |
+| `shape`, `frame`, `center` | `square` \| `rounded` \| `extra-rounded` \| `dots` \| `classy-rounded`; `square` \| `extra-rounded` \| `dot`; `square` \| `dot` |
+| `fg`, `bg`, `eye`, `grad`, `g1`, `g2` | Colours as `#rrggbb`; `eye` also accepts `same`; `grad` is `linear`, `radial` or `off` |
+| `preset` | `classic` \| `ocean` \| `midnight` \| `candy` \| `forest` |
+| `caption`, `size`, `transparent`, `format` | Caption text; export size 256–4096; `1` for a transparent background; `png`, `jpeg`, `webp`, `svg` or `pdf` to download as soon as the code is ready |
+
+The same contract is published as machine-readable `forever-qr-api` and `forever-qr-api-example` meta tags in the page head.
 
 ## Tech Stack
 
-- Vanilla HTML, CSS, and JavaScript (zero build step)
-- [`qr-code-styling`](https://github.com/kozakdenys/qr-code-styling) (MIT License) for Canvas and SVG rendering
+- Vanilla HTML, CSS, and JavaScript (zero build step, one file)
+- [`qr-code-styling`](https://github.com/kozakdenys/qr-code-styling) (MIT License) for Canvas and SVG rendering, embedded in the page
+- Icon glyphs from [Tabler Icons](https://tabler-icons.io) (MIT License), inlined as SVG paths
 - Deployed as static assets on **GitHub Pages**
 
 ## Privacy & Transparency
 
-Because this is a purely client-side application, you can inspect the full source code directly in your browser using View Source or DevTools. No QR payloads (such as Wi-Fi passwords or contact details) are ever sent to a backend server.
+Because this is a purely client-side application, you can inspect the full source code directly in your browser using View Source or DevTools. No QR payloads (such as Wi-Fi passwords or contact details) are ever sent to a backend server, and the link API keeps its parameters in the URL fragment so they never appear in a request. There is no analytics, no cookie, and no third-party request anywhere in the page.
 
 ## License
 
