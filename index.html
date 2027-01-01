@@ -50,12 +50,31 @@
      the WIFI: payload format has no way to escape.
   6. Error text is cleared when an error clears, so a stale message cannot be read by a
      screen reader after the problem is fixed.
+
+  CHANGES IN THIS BUILD (2027-01-01)
+  1. Design panel: every module shape, corner frame and corner centre shape the embedded
+     engine supports is selectable, plus a separate corner colour and a linear or radial
+     gradient body colour.
+  2. The contrast guard now tests the worst of the active colours - both gradient stops,
+     and the corner colour when it does not follow the body - so a low-contrast gradient
+     stop cannot slip past the download block.
+  3. Logo gallery: six generic icons (Wi-Fi, phone, mail, globe, chat bubble, person) drawn
+     from inline SVG, rasterised on the device and inserted through the same logo path as an
+     upload. No brand marks. Glyph paths are copied from Tabler Icons 3.31.0 (MIT,
+     Copyright (c) 2020-2024 Paweł Kuna, https://tabler-icons.io); the MIT notice is in the
+     footer. Nothing is fetched: the paths are part of this file.
+  4. Logo upload limits and failure handling. Width and height are read from the file header
+     before anything is decoded, so an oversized image is refused without the browser ever
+     allocating its pixels. Limits: 20 MB file, 4096 px per side, 16 megapixels total.
+     Decode, canvas and encode failures each show a message instead of failing silently.
+     A load token makes the newest pick win: a slow earlier pick is discarded when it lands,
+     and Remove logo invalidates any load still in flight so a logo cannot come back.
 -->
 <html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HCGefkRPtVr46HgPN3aQtRKjeVz7LLx2HpN81E9nh9Q=' 'sha256-I8pDZJxeyFNXlZX/+dBa8Y1ltfOGiDHrLly/s8i1W4M='; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; manifest-src 'none'; worker-src 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HCGefkRPtVr46HgPN3aQtRKjeVz7LLx2HpN81E9nh9Q=' 'sha256-i134t0bhSPizSIjX3rwos9YadIRfFsHP3yyEAadfLdc='; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; manifest-src 'none'; worker-src 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0ea5e9" />
   <link rel="license" href="#licence" />
@@ -321,6 +340,57 @@
       display: grid;
       grid-template-columns: 1fr;
       gap: 12px;
+    }
+
+    .stack-sm {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .logo-gallery {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .logo-chip {
+      width: 44px;
+      height: 44px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      background: #fff;
+      color: #0f172a;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    .logo-chip svg {
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .logo-chip:hover {
+      border-color: var(--accent);
+    }
+
+    .logo-chip[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: #f0f9ff;
+      box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.25);
+    }
+
+    input:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
     }
 
     .field label {
@@ -764,22 +834,93 @@
             </div>
           </div>
 
+          <p id="fg-hint" class="hint hidden">The solid foreground color is not used while the gradient is on.</p>
+
           <div class="grid-2">
             <div class="field field-sm">
-              <label for="dots-style">Module Shape (no dots)</label>
+              <label for="dots-style">Module Shape</label>
               <select id="dots-style">
                 <option value="square" selected>Square</option>
                 <option value="rounded">Rounded</option>
+                <option value="extra-rounded">Extra Rounded</option>
+                <option value="dots">Dots</option>
+                <option value="classy">Classy</option>
                 <option value="classy-rounded">Classy Rounded</option>
               </select>
             </div>
             <div class="field field-sm">
-              <label for="corner-style">Corner Eye Shape</label>
+              <label for="corner-style">Corner Eye Frame</label>
               <select id="corner-style">
                 <option value="square" selected>Square</option>
                 <option value="extra-rounded">Extra Rounded</option>
+                <option value="rounded">Rounded</option>
+                <option value="dot">Dot</option>
+                <option value="dots">Dots</option>
+                <option value="classy">Classy</option>
+                <option value="classy-rounded">Classy Rounded</option>
               </select>
             </div>
+          </div>
+
+          <p class="hint">Tip: after changing the shape or colors, scan the code with your phone before you print or share it.</p>
+
+          <div class="grid-2">
+            <div class="field field-sm">
+              <label for="corner-dot-style">Corner Eye Center</label>
+              <select id="corner-dot-style">
+                <option value="square" selected>Square</option>
+                <option value="rounded">Rounded</option>
+                <option value="extra-rounded">Extra Rounded</option>
+                <option value="dot">Dot</option>
+                <option value="dots">Dots</option>
+                <option value="classy">Classy</option>
+                <option value="classy-rounded">Classy Rounded</option>
+              </select>
+            </div>
+            <div class="field field-sm">
+              <label for="eye-hex">Corner Color (Hex)</label>
+              <div class="color-row">
+                <input id="eye-picker" type="color" value="#0f172a" aria-label="Corner color picker" />
+                <input id="eye-hex" type="text" value="#0f172a" class="mono" />
+              </div>
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input id="eye-follow" type="checkbox" checked />
+            Corners use the code color
+          </label>
+
+          <label class="checkbox-row">
+            <input id="grad-toggle" type="checkbox" />
+            Gradient code color
+          </label>
+
+          <div id="grad-fields" class="stack-sm hidden">
+            <div class="field field-sm">
+              <label for="grad-type">Gradient Type</label>
+              <select id="grad-type">
+                <option value="linear" selected>Linear</option>
+                <option value="radial">Radial</option>
+              </select>
+            </div>
+            <div class="grid-2">
+              <div class="field field-sm">
+                <label for="grad-from-hex">Gradient From (Hex)</label>
+                <div class="color-row">
+                  <input id="grad-from-picker" type="color" value="#0f172a" aria-label="Gradient start color picker" />
+                  <input id="grad-from-hex" type="text" value="#0f172a" class="mono" />
+                </div>
+              </div>
+              <div class="field field-sm">
+                <label for="grad-to-hex">Gradient To (Hex)</label>
+                <div class="color-row">
+                  <input id="grad-to-picker" type="color" value="#0369a1" aria-label="Gradient end color picker" />
+                  <input id="grad-to-hex" type="text" value="#0369a1" class="mono" />
+                </div>
+              </div>
+            </div>
+            <p class="hint">Contrast is checked against both gradient colors, whichever is lower.</p>
           </div>
 
           <p id="hex-error" class="hint hint-err hidden"></p>
@@ -793,7 +934,30 @@
             <label for="logo-input">Center Logo (PNG / JPG / WebP)</label>
             <input id="logo-input" type="file" accept="image/png,image/jpeg,image/webp" />
           </div>
-          <p class="hint">Photos are fine: they are resized on your device automatically. SVG and HEIC files are not supported. Adding a logo enforces Error Correction Level H (30%).</p>
+          <div class="field">
+            <span class="hint" id="logo-gallery-label" style="display:block;margin-bottom:6px;">Or pick a built-in icon</span>
+            <div id="logo-gallery" class="logo-gallery" role="group" aria-labelledby="logo-gallery-label">
+              <button type="button" class="logo-chip" data-icon="wifi" aria-pressed="false" title="Wi-Fi" aria-label="Use the Wi-Fi icon as the logo">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 18l.01 0"/><path d="M9.172 15.172a4 4 0 0 1 5.656 0"/><path d="M6.343 12.343a8 8 0 0 1 11.314 0"/><path d="M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0"/></svg>
+              </button>
+              <button type="button" class="logo-chip" data-icon="phone" aria-pressed="false" title="Phone" aria-label="Use the phone icon as the logo">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5 -2.5l5 2v4a2 2 0 0 1 -2 2a16 16 0 0 1 -15 -15a2 2 0 0 1 2 -2"/></svg>
+              </button>
+              <button type="button" class="logo-chip" data-icon="mail" aria-pressed="false" title="Email" aria-label="Use the envelope icon as the logo">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10z"/><path d="M3 7l9 6l9 -6"/></svg>
+              </button>
+              <button type="button" class="logo-chip" data-icon="world" aria-pressed="false" title="Website" aria-label="Use the globe icon as the logo">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18"/><path d="M12.5 3a17 17 0 0 1 0 18"/></svg>
+              </button>
+              <button type="button" class="logo-chip" data-icon="message-circle" aria-pressed="false" title="Chat" aria-label="Use the chat bubble icon as the logo">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1"/></svg>
+              </button>
+              <button type="button" class="logo-chip" data-icon="user" aria-pressed="false" title="Contact" aria-label="Use the person icon as the logo">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></svg>
+              </button>
+            </div>
+          </div>
+          <p class="hint">Photos are fine: they are resized on your device automatically. Limits: 20 MB, 4096 px per side and 16 megapixels. SVG and HEIC files are not supported. Adding a logo enforces Error Correction Level H (30%).</p>
           <p id="logo-error" class="hint hint-err hidden" role="alert"></p>
           <p id="svg-logo-warn" class="hint hint-warn hidden">Note: Exporting SVG with a raster logo embeds it as a data URL and may produce a large file. PNG is recommended for print.</p>
           <button type="button" id="clear-logo" class="link-btn hidden">Remove logo</button>
@@ -858,6 +1022,8 @@ This page uses the following open-source software, each released under the MIT l
 2) qrcode-generator (bundled inside qr-code-styling)
    Copyright (c) 2009 Kazuhiko Arase
    "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
+3) Tabler Icons 3.31.0 (the six icons in the built-in logo gallery)
+   Copyright (c) 2020-2024 Paweł Kuna - https://tabler-icons.io
 
 The MIT licence text for each of these is the same as the text above, with the copyright line of the respective author.
 </pre>
@@ -876,7 +1042,8 @@ The MIT licence text for each of these is the same as the text above, with the c
     const MAX_QR_BYTES_WITH_LOGO = 1000;
     const MAX_SSID_BYTES = 32;
     const MAX_LOGO_BYTES = 20 * 1024 * 1024;
-    const MAX_LOGO_INPUT_DIM = 12000;
+    const MAX_LOGO_INPUT_DIM = 4096;
+    const MAX_LOGO_AREA = 16 * 1000 * 1000;
     const MAX_LOGO_DIM = 512;
 
     const state = {
@@ -885,6 +1052,13 @@ The MIT licence text for each of these is the same as the text above, with the c
       bg: '#ffffff',
       dotsStyle: 'square',
       cornerStyle: 'square',
+      cornerDotStyle: 'square',
+      eyeColor: '#0f172a',
+      eyeFollow: true,
+      gradientOn: false,
+      gradientType: 'linear',
+      gradFrom: '#0f172a',
+      gradTo: '#0369a1',
       logoDataUrl: null,
       payload: '',
       valid: false,
@@ -1110,18 +1284,37 @@ The MIT licence text for each of these is the same as the text above, with the c
 
     let qrInstance = null;
 
+    // Every color that can end up on a module: the body (one solid color, or both gradient
+    // stops) plus a custom corner color when the corners do not follow the body.
+    function activeForegrounds() {
+      const list = state.gradientOn ? [state.gradFrom, state.gradTo] : [state.fg];
+      if (!state.eyeFollow) list.push(state.eyeColor);
+      return list;
+    }
+
+    function worstContrast() {
+      return Math.min.apply(null, activeForegrounds().map((c) => contrastRatio(c, state.bg)));
+    }
+
     function updateContrast() {
-      const ratio = contrastRatio(state.fg, state.bg);
+      const ratio = worstContrast();
+      const scope = state.gradientOn && !state.eyeFollow
+        ? ' (lowest of the gradient stops and the corner color)'
+        : state.gradientOn
+          ? ' (lowest gradient stop)'
+          : !state.eyeFollow
+            ? ' (lowest of the code and corner colors)'
+            : '';
       state.blockedByContrast = ratio < 2.5;
       $('qr-container').style.background = state.bg;
       if (ratio < 2.5) {
-        $('contrast-info').textContent = `Contrast ${ratio.toFixed(2)}:1 — too low for reliable scanning. Downloads blocked.`;
+        $('contrast-info').textContent = `Contrast ${ratio.toFixed(2)}:1${scope} — too low for reliable scanning. Downloads blocked.`;
         $('contrast-info').className = 'hint hint-err';
       } else if (ratio < 4.5) {
-        $('contrast-info').textContent = `Contrast ${ratio.toFixed(2)}:1 — borderline. Test scanning before printing.`;
+        $('contrast-info').textContent = `Contrast ${ratio.toFixed(2)}:1${scope} — borderline. Test scanning before printing.`;
         $('contrast-info').className = 'hint hint-warn';
       } else {
-        $('contrast-info').textContent = `Contrast ${ratio.toFixed(2)}:1 — great for scanning.`;
+        $('contrast-info').textContent = `Contrast ${ratio.toFixed(2)}:1${scope} — great for scanning.`;
         $('contrast-info').className = 'hint hint-ok';
       }
     }
@@ -1132,17 +1325,39 @@ The MIT licence text for each of these is the same as the text above, with the c
       });
     }
 
+    function gradientSpec() {
+      return {
+        type: state.gradientType,
+        rotation: 0,
+        colorStops: [
+          { offset: 0, color: state.gradFrom },
+          { offset: 1, color: state.gradTo }
+        ]
+      };
+    }
+
+    // A fresh color object per element: the engine writes into the options it is given.
+    function bodyColorSpec() {
+      return state.gradientOn ? { gradient: gradientSpec() } : { color: state.fg };
+    }
+
+    function cornerColorSpec() {
+      return state.eyeFollow ? bodyColorSpec() : { color: state.eyeColor };
+    }
+
     function buildQrOptions(size, byteCount) {
       const marginPct = byteCount > 600 ? 0.08 : 0.06;
       const margin = Math.max(12, Math.round(size * marginPct));
+      const body = bodyColorSpec();
       return {
         width: size,
         height: size,
         data: Array.from(encoder.encode(state.payload), (b) => String.fromCharCode(b)).join(''),
         margin: margin,
         qrOptions: { errorCorrectionLevel: state.logoDataUrl ? 'H' : 'M' },
-        dotsOptions: { color: state.fg, type: state.dotsStyle },
-        cornersSquareOptions: { color: state.fg, type: state.cornerStyle },
+        dotsOptions: Object.assign({ type: state.dotsStyle }, body),
+        cornersSquareOptions: Object.assign({ type: state.cornerStyle }, cornerColorSpec()),
+        cornersDotOptions: Object.assign({ type: state.cornerDotStyle }, cornerColorSpec()),
         backgroundOptions: { color: state.bg },
         image: state.logoDataUrl || undefined,
         imageOptions: { crossOrigin: 'anonymous', margin: Math.round(margin * 0.4), imageSize: 0.24 }
@@ -1244,6 +1459,10 @@ The MIT licence text for each of these is the same as the text above, with the c
 
     bindHex('fg-picker', 'fg-hex', 'fg');
     bindHex('bg-picker', 'bg-hex', 'bg');
+    bindHex('eye-picker', 'eye-hex', 'eyeColor');
+    bindHex('grad-from-picker', 'grad-from-hex', 'gradFrom');
+    bindHex('grad-to-picker', 'grad-to-hex', 'gradTo');
+    syncColorUi();
 
     $('dots-style').addEventListener('change', (e) => {
       state.dotsStyle = e.target.value;
@@ -1251,6 +1470,49 @@ The MIT licence text for each of these is the same as the text above, with the c
     });
     $('corner-style').addEventListener('change', (e) => {
       state.cornerStyle = e.target.value;
+      render();
+    });
+    $('corner-dot-style').addEventListener('change', (e) => {
+      state.cornerDotStyle = e.target.value;
+      render();
+    });
+    $('grad-type').addEventListener('change', (e) => {
+      state.gradientType = e.target.value;
+      render();
+    });
+
+    // Only the controls that are actually in play stay enabled, so a greyed-out field never
+    // looks like it changed something.
+    function syncColorUi() {
+      const solid = !state.gradientOn;
+      $('fg-picker').disabled = !solid;
+      $('fg-hex').disabled = !solid;
+      $('fg-hint').classList.toggle('hidden', solid);
+      $('grad-fields').classList.toggle('hidden', solid);
+      $('eye-picker').disabled = state.eyeFollow;
+      $('eye-hex').disabled = state.eyeFollow;
+    }
+
+    $('grad-toggle').addEventListener('change', (e) => {
+      state.gradientOn = e.target.checked;
+      if (state.gradientOn) {
+        state.gradFrom = state.fg;
+        $('grad-from-picker').value = state.fg;
+        $('grad-from-hex').value = state.fg;
+      }
+      syncColorUi();
+      render();
+    });
+
+    $('eye-follow').addEventListener('change', (e) => {
+      state.eyeFollow = e.target.checked;
+      if (!state.eyeFollow) {
+        // Start the corner color from the body color so the preview does not jump.
+        state.eyeColor = state.gradientOn ? state.gradFrom : state.fg;
+        $('eye-picker').value = state.eyeColor;
+        $('eye-hex').value = state.eyeColor;
+      }
+      syncColorUi();
       render();
     });
 
@@ -1294,6 +1556,7 @@ The MIT licence text for each of these is the same as the text above, with the c
     function resetLogoOnError(msg) {
       state.logoDataUrl = null;
       $('logo-input').value = '';
+      setGallerySelection(null);
       $('clear-logo').classList.add('hidden');
       $('svg-logo-warn').classList.add('hidden');
       const msgEl = $('logo-error');
@@ -1313,23 +1576,289 @@ The MIT licence text for each of these is the same as the text above, with the c
       return LOGO_EXT.includes(ext);
     }
 
-    function hasAllowedSignature(dataUrl) {
-      if (typeof dataUrl !== 'string') return false;
-      const comma = dataUrl.indexOf(',');
-      if (comma < 0) return false;
+    function sniffLogoFormat(b) {
+      if (!b || b.length < 12) return null;
+      if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 &&
+        b[4] === 0x0d && b[5] === 0x0a && b[6] === 0x1a && b[7] === 0x0a) return 'png';
+      if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpeg';
+      if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 &&
+        b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return 'webp';
+      return null;
+    }
+
+    // Dimensions come out of the file header, so the size limits are enforced before the
+    // browser decodes anything: a 12000x12000 image is refused without its 576 MB of pixels
+    // ever being allocated.
+    function readLogoDimensions(b, format) {
+      const be16 = (i) => (b[i] << 8) + b[i + 1];
+      const be32 = (i) => ((b[i] << 24) >>> 0) + (b[i + 1] << 16) + (b[i + 2] << 8) + b[i + 3];
+      try {
+        if (format === 'png') {
+          if (b.length < 24 || b[12] !== 0x49 || b[13] !== 0x48 || b[14] !== 0x44 || b[15] !== 0x52) return null;
+          return { width: be32(16), height: be32(20) };
+        }
+        if (format === 'webp') {
+          // WebP stores every size field little-endian.
+          const le16 = (i) => b[i] + (b[i + 1] << 8);
+          const le24 = (i) => b[i] + (b[i + 1] << 8) + (b[i + 2] << 16);
+          const chunk = String.fromCharCode(b[12], b[13], b[14], b[15]);
+          if (chunk === 'VP8X' && b.length >= 30) {
+            return { width: 1 + le24(24), height: 1 + le24(27) };
+          }
+          if (chunk === 'VP8L' && b.length >= 25) {
+            const bits = (b[21] | (b[22] << 8) | (b[23] << 16) | (b[24] << 24)) >>> 0;
+            return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >> 14) & 0x3fff) };
+          }
+          if (chunk === 'VP8 ' && b.length >= 30 && b[23] === 0x9d && b[24] === 0x01 && b[25] === 0x2a) {
+            return { width: le16(26) & 0x3fff, height: le16(28) & 0x3fff };
+          }
+          return null;
+        }
+        if (format === 'jpeg') {
+          let i = 2;
+          while (i + 9 < b.length) {
+            if (b[i] !== 0xff) { i += 1; continue; }
+            const marker = b[i + 1];
+            if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { i += 2; continue; }
+            const len = be16(i + 2);
+            if (len < 2) return null;
+            const sof = (marker >= 0xc0 && marker <= 0xc3) || (marker >= 0xc5 && marker <= 0xc7) ||
+              (marker >= 0xc9 && marker <= 0xcb) || (marker >= 0xcd && marker <= 0xcf);
+            if (sof) return { width: be16(i + 7), height: be16(i + 5) };
+            i += 2 + len;
+          }
+          return null;
+        }
+      } catch (err) {
+        return null;
+      }
+      return null;
+    }
+
+    function logoSizeProblem(w, h) {
+      if (!w || !h) return 'That image has no readable size. Try a different PNG / JPG / WebP file.';
+      if (w > MAX_LOGO_INPUT_DIM || h > MAX_LOGO_INPUT_DIM) {
+        return `Logo dimensions (${w}×${h}) exceed the safe ${MAX_LOGO_INPUT_DIM}px limit.`;
+      }
+      if (w * h > MAX_LOGO_AREA) {
+        return `That image is ${w}×${h}, about ${((w * h) / 1000000).toFixed(1)} megapixels, over the 16 megapixel limit. Please use a smaller image.`;
+      }
+      return '';
+    }
+
+    function canvasToLogoDataUrl(canvas) {
+      return new Promise((resolve, reject) => {
+        let settled = false;
+        const fail = () => {
+          if (!settled) { settled = true; reject(new Error('encode')); }
+        };
+        try {
+          canvas.toBlob((blob) => {
+            if (settled) return;
+            if (!blob) { fail(); return; }
+            const reader = new FileReader();
+            reader.onerror = fail;
+            reader.onload = () => {
+              if (settled) return;
+              settled = true;
+              resolve(String(reader.result));
+            };
+            reader.readAsDataURL(blob);
+          }, 'image/png');
+        } catch (err) {
+          fail();
+        }
+      });
+    }
+
+    // createImageBitmap can scale while it decodes, so a large photo never lands in memory at
+    // full size. The <img> path is the fallback for browsers without it.
+    async function decodeLogoFile(file, dims) {
+      const scale = dims ? Math.min(1, MAX_LOGO_DIM / Math.max(dims.width, dims.height)) : 1;
+      const target = dims
+        ? { w: Math.max(1, Math.round(dims.width * scale)), h: Math.max(1, Math.round(dims.height * scale)) }
+        : null;
+      if (typeof createImageBitmap === 'function') {
+        try {
+          const bitmap = target
+            ? await createImageBitmap(file, { resizeWidth: target.w, resizeHeight: target.h, resizeQuality: 'high' })
+            : await createImageBitmap(file);
+          return {
+            source: bitmap,
+            width: bitmap.width,
+            height: bitmap.height,
+            release: () => { if (bitmap.close) bitmap.close(); }
+          };
+        } catch (err) {
+          /* fall through to the <img> path */
+        }
+      }
+      const url = URL.createObjectURL(file);
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const image = new Image();
+          image.onload = () => resolve(image);
+          image.onerror = () => reject(new Error('decode'));
+          image.src = url;
+        });
+        return {
+          source: img,
+          width: img.naturalWidth || img.width,
+          height: img.naturalHeight || img.height,
+          release: () => URL.revokeObjectURL(url)
+        };
+      } catch (err) {
+        URL.revokeObjectURL(url);
+        throw err;
+      }
+    }
+
+    // Built-in gallery icons. The glyph paths live in the markup as inline SVG; they are
+    // stroked onto a canvas here so the rest of the logo pipeline (signature check, byte
+    // budget, error correction H, SVG export) sees the same PNG data URL an upload produces.
+    const LOGO_ICON_CANVAS = 512;
+    const LOGO_ICON_COLOR = '#0f172a';
+
+    function rasterizeGalleryIcon(btn) {
+      const paths = Array.from(btn.querySelectorAll('svg path'))
+        .map((p) => (p.getAttribute('d') || '').trim())
+        .filter((d) => d.length > 3);
+      if (!paths.length) return null;
+      const size = LOGO_ICON_CANVAS;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, size, size);
+      ctx.save();
+      ctx.scale(size / 24, size / 24);
+      ctx.strokeStyle = LOGO_ICON_COLOR;
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      paths.forEach((d) => {
+        try {
+          ctx.stroke(new Path2D(d));
+        } catch (err) {
+          /* a malformed path is skipped rather than breaking the icon */
+        }
+      });
+      ctx.restore();
+      try {
+        return canvas.toDataURL('image/png');
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function setGallerySelection(btn) {
+      document.querySelectorAll('.logo-chip').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
+    }
+
+    document.querySelectorAll('.logo-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        invalidateLogoLoad();
+        const dataUrl = rasterizeGalleryIcon(btn);
+        if (!dataUrl) {
+          resetLogoOnError('That icon could not be applied. Please try another one.');
+          return;
+        }
+        state.logoDataUrl = dataUrl;
+        $('logo-input').value = '';
+        $('logo-error').classList.add('hidden');
+        $('logo-error').textContent = '';
+        $('clear-logo').classList.remove('hidden');
+        $('svg-logo-warn').classList.remove('hidden');
+        setGallerySelection(btn);
+        render();
+      });
+    });
+
+    // Every pick, every gallery icon and every clear bumps this token. Async work that
+    // finishes after the token moved on is discarded: the newest pick wins, and a load still
+    // in flight cannot bring back a logo the user already removed.
+    let logoLoadToken = 0;
+
+    function invalidateLogoLoad() {
+      logoLoadToken += 1;
+      return logoLoadToken;
+    }
+
+    async function applyLogoFile(file, token) {
+      const stale = () => token !== logoLoadToken;
       let head;
       try {
-        head = atob(dataUrl.slice(comma + 1, comma + 33));
+        head = new Uint8Array(await file.slice(0, 65536).arrayBuffer());
       } catch (err) {
-        return false;
+        if (!stale()) resetLogoOnError('That logo file could not be read. Try a different PNG / JPG / WebP file.');
+        return;
       }
-      if (head.length < 12) return false;
-      const b = (i) => head.charCodeAt(i);
-      const isPng = b(0) === 0x89 && b(1) === 0x50 && b(2) === 0x4e && b(3) === 0x47 &&
-        b(4) === 0x0d && b(5) === 0x0a && b(6) === 0x1a && b(7) === 0x0a;
-      const isJpeg = b(0) === 0xff && b(1) === 0xd8 && b(2) === 0xff;
-      const isWebp = head.slice(0, 4) === 'RIFF' && head.slice(8, 12) === 'WEBP';
-      return isPng || isJpeg || isWebp;
+      if (stale()) return;
+      const format = sniffLogoFormat(head);
+      if (!format) {
+        resetLogoOnError('That file is not a PNG, JPG or WebP image.');
+        return;
+      }
+      const headerDims = readLogoDimensions(head, format);
+      if (headerDims) {
+        const problem = logoSizeProblem(headerDims.width, headerDims.height);
+        if (problem) {
+          resetLogoOnError(problem);
+          return;
+        }
+      }
+      let decoded;
+      try {
+        decoded = await decodeLogoFile(file, headerDims);
+      } catch (err) {
+        if (!stale()) resetLogoOnError('That logo could not be decoded. Try a different PNG / JPG / WebP file.');
+        return;
+      }
+      if (stale()) {
+        decoded.release();
+        return;
+      }
+      const problem = headerDims ? '' : logoSizeProblem(decoded.width, decoded.height);
+      if (problem) {
+        decoded.release();
+        resetLogoOnError(problem);
+        return;
+      }
+      const scale = Math.min(1, MAX_LOGO_DIM / Math.max(decoded.width, decoded.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(decoded.width * scale));
+      canvas.height = Math.max(1, Math.round(decoded.height * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        decoded.release();
+        resetLogoOnError('The logo could not be prepared in this browser. Try a different image, or reload the page.');
+        return;
+      }
+      try {
+        ctx.drawImage(decoded.source, 0, 0, canvas.width, canvas.height);
+      } catch (err) {
+        decoded.release();
+        if (!stale()) resetLogoOnError('The logo could not be drawn in this browser. Try a different image, or reload the page.');
+        return;
+      }
+      decoded.release();
+      let dataUrl;
+      try {
+        dataUrl = await canvasToLogoDataUrl(canvas);
+      } catch (err) {
+        if (!stale()) resetLogoOnError('The logo could not be encoded in this browser. Try a different image, or reload the page.');
+        return;
+      }
+      if (stale()) return;
+      state.logoDataUrl = dataUrl;
+      $('logo-error').classList.add('hidden');
+      $('logo-error').textContent = '';
+      setGallerySelection(null);
+      $('clear-logo').classList.remove('hidden');
+      $('svg-logo-warn').classList.remove('hidden');
+      render();
     }
 
     $('logo-input').addEventListener('change', (e) => {
@@ -1345,44 +1874,14 @@ The MIT licence text for each of these is the same as the text above, with the c
         resetLogoOnError('That image is too large (max 20MB).');
         return;
       }
-      const reader = new FileReader();
-      reader.onerror = () => {
-        resetLogoOnError('That logo file could not be read. Try a different PNG / JPG / WebP file.');
-      };
-      reader.onload = () => {
-        if (!hasAllowedSignature(reader.result)) {
-          resetLogoOnError('That file is not a PNG, JPG or WebP image.');
-          return;
-        }
-        const img = new Image();
-        img.onerror = () => {
-          resetLogoOnError('That logo file could not be read. Try a different PNG / JPG / WebP file.');
-        };
-        img.onload = () => {
-          if (img.width > MAX_LOGO_INPUT_DIM || img.height > MAX_LOGO_INPUT_DIM) {
-            resetLogoOnError(`Logo dimensions (${img.width}×${img.height}) exceed the safe ${MAX_LOGO_INPUT_DIM}px limit.`);
-            return;
-          }
-          const scale = Math.min(1, MAX_LOGO_DIM / Math.max(img.width, img.height));
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.max(1, Math.round(img.width * scale));
-          canvas.height = Math.max(1, Math.round(img.height * scale));
-          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          state.logoDataUrl = canvas.toDataURL('image/png');
-          $('logo-error').classList.add('hidden');
-          $('logo-error').textContent = '';
-          $('clear-logo').classList.remove('hidden');
-          $('svg-logo-warn').classList.remove('hidden');
-          render();
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
+      applyLogoFile(file, invalidateLogoLoad());
     });
 
     $('clear-logo').addEventListener('click', () => {
+      invalidateLogoLoad();
       state.logoDataUrl = null;
       $('logo-input').value = '';
+      setGallerySelection(null);
       $('clear-logo').classList.add('hidden');
       $('svg-logo-warn').classList.add('hidden');
       $('logo-error').classList.add('hidden');
