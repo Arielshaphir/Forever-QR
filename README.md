@@ -1,5 +1,9 @@
 # Forever QR
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-0f172a?style=flat-square&logo=opensourceinitiative&logoColor=white)](LICENSE)
+[![GitHub Pages](https://img.shields.io/badge/deployed-GitHub%20Pages-14a5e8?style=flat-square&logo=githubpages&logoColor=white)](https://arielshaphir.github.io/Forever-QR/)
+[![Client-side only](https://img.shields.io/badge/100%25-client--side-13b7a6?style=flat-square&logo=javascript&logoColor=white)](#privacy--transparency)
+
 A free, 100% static, client-side QR code generator that runs entirely in your browser. No accounts, no subscriptions, no tracking, and no expiring links.
 
 **Live Demo:** [arielshaphir.github.io/Forever-QR](https://arielshaphir.github.io/Forever-QR/)
