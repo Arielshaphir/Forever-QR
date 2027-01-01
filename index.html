@@ -43,7 +43,7 @@
   1. QR engine embedded; the page no longer loads anything from a third party.
   2. CSP and referrer meta added.
   3. Download failures now show a message instead of failing silently, and the download
-     state always resets, including a 15 second watchdog if the export never settles.
+     state always resets, including a 20 second watchdog if the export never settles.
   4. Logo upload accepts only PNG, JPEG and WebP: an explicit MIME allowlist plus a check
      of the file's first bytes, so SVG, GIF and renamed files are rejected.
   5. Wi-Fi network name and password reject control characters (line breaks, tabs), which
@@ -58,8 +58,8 @@
   2. The contrast guard now tests the worst of the active colours - both gradient stops,
      and the corner colour when it does not follow the body - so a low-contrast gradient
      stop cannot slip past the download block.
-  3. Logo gallery: ten generic icons (Wi-Fi, phone, mail, globe, link, chat bubble, message,
-     location pin, calendar, person) drawn
+  3. Logo gallery: ten generic icons (Wi-Fi, phone, mail, globe, chat bubble, person, pin,
+     calendar, message, text) drawn
      from inline SVG, rasterised on the device and inserted through the same logo path as an
      upload. No brand marks. Glyph paths are copied from Tabler Icons 3.31.0 (MIT,
      Copyright (c) 2020-2024 Paweł Kuna, https://tabler-icons.io); the MIT notice is in the
@@ -72,24 +72,75 @@
      neighbour by at least 1.8% at preview size.
   5. Colour pickers listen for change as well as input, because some mobile pickers fire only
      change, which used to leave the preview on the old colour until another control moved.
-  6. Logo upload limits and failure handling. Width and height are read from the file header
+  6. New content types: text, SMS, phone, location and calendar event, each going through the
+     same validation and byte-limit path as the original five.
+  7. Export: a size selector (256 to 4096), a transparent background option, JPEG and WebP
+     beside PNG and SVG, and a hand-written single-page PDF that embeds the rendered code as a
+     JPEG (so the PDF keeps the design and the logo). An optional caption frame is drawn onto
+     the raster exports and wrapped around the SVG.
+  8. Style presets, and the link API documented at the top of this file and in the meta tags:
+     a URL can build and render a complete code with no clicks.
+  9. Fixes after review: a transparent design is flattened onto the code's own background
+     colour in JPEG and PDF (it used to flatten onto white, which erased a light-on-dark
+     code), and a light ink on a transparent background now shows a warning with its contrast
+     against white. The quiet zone is at least four modules at every export size, derived from
+     the module count instead of a fixed percentage. The link API reads its parameters from the
+     URL fragment, so a password never reaches a server log or the browser history, and it
+     keeps leading and trailing spaces in free text instead of trimming them. A caption no
+     longer leaves a stale code on screen after the content is cleared, vCards carry a
+     structured N line, and the stale "loading the engine" placeholder is gone.
+  10. Logo upload limits and failure handling. Width and height are read from the file header
      before anything is decoded, so an oversized image is refused without the browser ever
      allocating its pixels. Limits: 20 MB file, 4096 px per side, 16 megapixels total.
      Decode, canvas and encode failures each show a message instead of failing silently.
      A load token makes the newest pick win: a slow earlier pick is discarded when it lands,
      and Remove logo invalidates any load still in flight so a logo cannot come back.
 -->
+<!--
+  FOREVER QR LINK API - for AI agents and scripts
+
+  Every parameter is optional and is read from the URL fragment (everything after "#") on
+  load; the page builds the code and renders it immediately, with no clicks. The fragment is
+  never sent to a server, so a Wi-Fi password or a phone number stays in the browser - which
+  is the whole point of this tool. Encode values with encodeURIComponent, and write a literal
+  "#" inside a value (a color) as %23. Text values are used exactly as given: leading and
+  trailing spaces are kept, because they can be part of a password.
+
+    type      url | text | wifi | vcard | whatsapp | email | sms | phone | geo | event
+    url       link for type=url                      text   any text for type=text
+    ssid      Wi-Fi name      pass  Wi-Fi password   auth   WPA (default) | nopass
+    hidden    1 for a hidden network
+    name      vCard full name phone vCard phone      email  vCard or Email recipient
+    cc        WhatsApp country code                  to     Email, SMS or phone target
+    subject   Email subject   msg   SMS message
+    lat, lng  Location for type=geo                  title  Event title
+    start,end Event start and end as YYYY-MM-DDTHH:MM         loc  Event location
+
+    shape     square | rounded | extra-rounded | dots | classy-rounded
+    frame     square | extra-rounded | dot           center square | dot
+    fg, bg    #rrggbb                                grad   linear | radial | off
+    g1, g2    gradient start and end colors          eye    #rrggbb or "same"
+    caption   caption frame text                     size   256 | 512 | 1024 | 2048 | 4096
+    transparent  1 for a transparent background      preset classic | ocean | midnight | candy | forest
+    format    png | jpeg | webp | svg | pdf, downloaded once the code is ready
+
+  Example:
+    #type=wifi&ssid=Office&pass=secret&auth=WPA&shape=rounded&grad=linear&g1=%230f172a&g2=%230369a1
+  The same contract is in the machine-readable meta tags in the head.
+-->
 <html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HCGefkRPtVr46HgPN3aQtRKjeVz7LLx2HpN81E9nh9Q=' 'sha256-NC5Zp/p8C/Io6Dma0rXMK7hOildPwAazScdU6O/53Wc='; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; manifest-src 'none'; worker-src 'none'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HCGefkRPtVr46HgPN3aQtRKjeVz7LLx2HpN81E9nh9Q=' 'sha256-vOHCc/Ct8HBfoVB3vwShi+vfM4S1FZTKtigeLHnwNLE='; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'; manifest-src 'none'; worker-src 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0ea5e9" />
   <link rel="license" href="#licence" />
   <link rel="canonical" href="https://arielshaphir.github.io/Forever-QR/" />
+  <meta name="forever-qr-api" content='{"version":1,"render":"fragment","fragment":"parameters are read from the URL fragment, never sent to a server","types":["url","text","wifi","vcard","whatsapp","email","sms","phone","geo","event"],"params":{"type":"url|text|wifi|vcard|whatsapp|email|sms|phone|geo|event","url":"string","text":"string","ssid":"string","pass":"string","auth":"WPA|nopass","hidden":"1","name":"string","phone":"string","email":"string","cc":"digits","to":"string","subject":"string","msg":"string","lat":"decimal","lng":"decimal","title":"string","start":"YYYY-MM-DDTHH:MM","end":"YYYY-MM-DDTHH:MM","loc":"string","shape":"square|rounded|extra-rounded|dots|classy-rounded","frame":"square|extra-rounded|dot","center":"square|dot","fg":"#rrggbb","bg":"#rrggbb","grad":"linear|radial|off","g1":"#rrggbb","g2":"#rrggbb","eye":"#rrggbb|same","caption":"string","size":"256|512|1024|2048|4096","transparent":"1","preset":"classic|ocean|midnight|candy|forest","format":"png|jpeg|webp|svg|pdf"}}' />
+  <meta name="forever-qr-api-example" content="#type=wifi&amp;ssid=Office&amp;pass=secret&amp;auth=WPA&amp;shape=rounded&amp;grad=linear&amp;g1=%230f172a&amp;g2=%230369a1" />
   <title>Forever QR &mdash; Static QR Code Generator</title>
-  <meta name="description" content="Create permanent, static QR codes for URLs, Wi-Fi, vCard, WhatsApp, and Email. High-resolution PNG and vector SVG export with built-in contrast checking." />
+  <meta name="description" content="Create permanent, static QR codes for URLs, text, Wi-Fi, vCard, WhatsApp, email, SMS, phone, location and calendar events. PNG, JPEG, WebP, SVG and PDF export up to 4096px with built-in contrast checking." />
 
   <!-- Open Graph & Twitter Card metadata -->
   <meta property="og:type" content="website" />
@@ -418,6 +469,8 @@
     input[type="tel"],
     input[type="email"],
     input[type="password"],
+    input[type="datetime-local"],
+    textarea,
     input[type="file"],
     select {
       width: 100%;
@@ -586,6 +639,49 @@
       gap: 10px;
     }
 
+    .export-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 84px;
+      line-height: 1.45;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .preset-chip {
+      appearance: none;
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      font-family: inherit;
+      background: #fff;
+      color: #0f172a;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    .preset-chip:hover {
+      border-color: var(--accent);
+    }
+
+    .preset-chip[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: #f0f9ff;
+      box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.25);
+    }
+
     .btn {
       appearance: none;
       border-radius: var(--radius-md);
@@ -729,10 +825,15 @@
       <div class="card">
         <div class="tablist" role="tablist" aria-label="Content type">
           <button type="button" role="tab" id="tab-url" aria-controls="form-url" data-type="url" aria-selected="true" tabindex="0" class="tab-btn">URL</button>
+          <button type="button" role="tab" id="tab-text" aria-controls="form-text" data-type="text" aria-selected="false" tabindex="-1" class="tab-btn">Text</button>
           <button type="button" role="tab" id="tab-wifi" aria-controls="form-wifi" data-type="wifi" aria-selected="false" tabindex="-1" class="tab-btn">Wi-Fi</button>
           <button type="button" role="tab" id="tab-vcard" aria-controls="form-vcard" data-type="vcard" aria-selected="false" tabindex="-1" class="tab-btn">vCard</button>
           <button type="button" role="tab" id="tab-whatsapp" aria-controls="form-whatsapp" data-type="whatsapp" aria-selected="false" tabindex="-1" class="tab-btn">WhatsApp</button>
           <button type="button" role="tab" id="tab-email" aria-controls="form-email" data-type="email" aria-selected="false" tabindex="-1" class="tab-btn">Email</button>
+          <button type="button" role="tab" id="tab-sms" aria-controls="form-sms" data-type="sms" aria-selected="false" tabindex="-1" class="tab-btn">SMS</button>
+          <button type="button" role="tab" id="tab-phone" aria-controls="form-phone" data-type="phone" aria-selected="false" tabindex="-1" class="tab-btn">Phone</button>
+          <button type="button" role="tab" id="tab-geo" aria-controls="form-geo" data-type="geo" aria-selected="false" tabindex="-1" class="tab-btn">Location</button>
+          <button type="button" role="tab" id="tab-event" aria-controls="form-event" data-type="event" aria-selected="false" tabindex="-1" class="tab-btn">Event</button>
         </div>
 
         <!-- URL Form -->
@@ -814,6 +915,67 @@
           </div>
         </div>
 
+        <div id="form-text" role="tabpanel" aria-labelledby="tab-text" class="field-group hidden">
+          <div class="field">
+            <label for="text-input">Text</label>
+            <textarea id="text-input" rows="4" placeholder="Any text you want in the code"></textarea>
+          </div>
+        </div>
+
+        <div id="form-sms" role="tabpanel" aria-labelledby="tab-sms" class="field-group hidden">
+          <div class="grid-2">
+            <div class="field">
+              <label for="sms-to">Phone Number</label>
+              <input id="sms-to" type="tel" placeholder="+1 555 234 5678" />
+            </div>
+            <div class="field">
+              <label for="sms-msg">Message (optional)</label>
+              <input id="sms-msg" type="text" placeholder="Hello" />
+            </div>
+          </div>
+        </div>
+
+        <div id="form-phone" role="tabpanel" aria-labelledby="tab-phone" class="field-group hidden">
+          <div class="field">
+            <label for="phone-to">Phone Number</label>
+            <input id="phone-to" type="tel" placeholder="+1 555 234 5678" />
+          </div>
+        </div>
+
+        <div id="form-geo" role="tabpanel" aria-labelledby="tab-geo" class="field-group hidden">
+          <div class="grid-2">
+            <div class="field">
+              <label for="geo-lat">Latitude</label>
+              <input id="geo-lat" type="text" inputmode="decimal" placeholder="32.6996" />
+            </div>
+            <div class="field">
+              <label for="geo-lng">Longitude</label>
+              <input id="geo-lng" type="text" inputmode="decimal" placeholder="35.3035" />
+            </div>
+          </div>
+        </div>
+
+        <div id="form-event" role="tabpanel" aria-labelledby="tab-event" class="field-group hidden">
+          <div class="field">
+            <label for="event-title">Event Title</label>
+            <input id="event-title" type="text" placeholder="Team meeting" />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="event-start">Starts</label>
+              <input id="event-start" type="datetime-local" />
+            </div>
+            <div class="field">
+              <label for="event-end">Ends (optional)</label>
+              <input id="event-end" type="datetime-local" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="event-loc">Location (optional)</label>
+            <input id="event-loc" type="text" placeholder="Meeting room 2" />
+          </div>
+        </div>
+
         <!-- Single source-of-truth validation banner -->
         <div id="validation-msg" role="alert" class="validation-msg hidden"></div>
       </div>
@@ -826,6 +988,17 @@
         </button>
 
         <div id="style-panel" class="field-group" style="margin-top:16px;">
+          <div class="field field-sm">
+            <span class="hint" style="display:block;margin-bottom:6px;">Presets</span>
+            <div class="preset-row" role="group" aria-label="Style presets">
+              <button type="button" class="preset-chip" data-preset="classic">Classic</button>
+              <button type="button" class="preset-chip" data-preset="ocean">Ocean</button>
+              <button type="button" class="preset-chip" data-preset="midnight">Midnight</button>
+              <button type="button" class="preset-chip" data-preset="candy">Candy</button>
+              <button type="button" class="preset-chip" data-preset="forest">Forest</button>
+            </div>
+          </div>
+
           <div class="grid-2">
             <div class="field field-sm">
               <label for="fg-hex">Foreground Color (Hex)</label>
@@ -949,27 +1122,32 @@
               <button type="button" class="logo-chip" data-icon="world" aria-pressed="false" title="Website" aria-label="Use the globe icon as the logo">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18"/><path d="M12.5 3a17 17 0 0 1 0 18"/></svg>
               </button>
-              <button type="button" class="logo-chip" data-icon="link" aria-pressed="false" title="Link" aria-label="Use the link icon as the logo">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 15l6 -6"/><path d="M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464"/><path d="M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463"/></svg>
-              </button>
               <button type="button" class="logo-chip" data-icon="message-circle" aria-pressed="false" title="Chat" aria-label="Use the chat bubble icon as the logo">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1"/></svg>
-              </button>
-              <button type="button" class="logo-chip" data-icon="message" aria-pressed="false" title="Message" aria-label="Use the message icon as the logo">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 9h8"/><path d="M8 13h6"/><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12z"/></svg>
-              </button>
-              <button type="button" class="logo-chip" data-icon="map-pin" aria-pressed="false" title="Location" aria-label="Use the location pin icon as the logo">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z"/></svg>
-              </button>
-              <button type="button" class="logo-chip" data-icon="calendar" aria-pressed="false" title="Calendar" aria-label="Use the calendar icon as the logo">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12z"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/><path d="M11 15h1"/><path d="M12 15v3"/></svg>
               </button>
               <button type="button" class="logo-chip" data-icon="user" aria-pressed="false" title="Contact" aria-label="Use the person icon as the logo">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></svg>
               </button>
+              <button type="button" class="logo-chip" data-icon="map-pin" aria-pressed="false" title="Location" aria-label="Use the location pin icon as the logo">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z"/></svg>
+              </button>
+              <button type="button" class="logo-chip" data-icon="calendar" aria-pressed="false" title="Event" aria-label="Use the calendar icon as the logo">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12z"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/><path d="M11 15h1"/><path d="M12 15v3"/></svg>
+              </button>
+              <button type="button" class="logo-chip" data-icon="message-dots" aria-pressed="false" title="SMS" aria-label="Use the message icon as the logo">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 11v.01"/><path d="M8 11v.01"/><path d="M16 11v.01"/><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3z"/></svg>
+              </button>
+              <button type="button" class="logo-chip" data-icon="typography" aria-pressed="false" title="Text" aria-label="Use the text icon as the logo">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20l3 0"/><path d="M14 20l7 0"/><path d="M6.9 15l6.9 0"/><path d="M10.2 6.3l5.8 13.7"/><path d="M5 20l6 -16l2 0l7 16"/></svg>
+              </button>
             </div>
           </div>
           <p class="hint">Photos are fine: they are resized on your device automatically. Limits: 20 MB, 4096 px per side and 16 megapixels. SVG and HEIC files are not supported. Adding a logo enforces Error Correction Level H (30%).</p>
+          <div class="field">
+            <label for="caption-text">Caption Frame (optional)</label>
+            <input id="caption-text" type="text" maxlength="40" placeholder="Scan me" />
+          </div>
+          <p class="hint">Leave empty for no frame. A caption adds a border and this line under the code in every export.</p>
           <p id="logo-error" class="hint hint-err hidden" role="alert"></p>
           <p id="svg-logo-warn" class="hint hint-warn hidden">Note: Exporting SVG with a raster logo embeds it as a data URL and may produce a large file. PNG is recommended for print.</p>
           <button type="button" id="clear-logo" class="link-btn hidden">Remove logo</button>
@@ -990,9 +1168,31 @@
         <p id="print-hint" class="hint" style="text-align:center;">
           1024×1024 PNG prints sharply up to ~8.5 cm at 300 DPI. Use at least 2×2 cm for URLs (3×3 cm for dense codes) and always test-scan before printing.
         </p>
-        <div class="btn-grid">
-          <button id="dl-png" type="button" class="btn btn-primary" disabled>Download PNG</button>
-          <button id="dl-svg" type="button" class="btn btn-secondary" disabled>Download SVG</button>
+        <div class="grid-2">
+          <div class="field field-sm">
+            <label for="export-size">Export Size</label>
+            <select id="export-size">
+              <option value="256">256 &times; 256</option>
+              <option value="512">512 &times; 512</option>
+              <option value="1024" selected>1024 &times; 1024</option>
+              <option value="2048">2048 &times; 2048</option>
+              <option value="4096">4096 &times; 4096</option>
+            </select>
+          </div>
+          <div class="field field-sm">
+            <span class="hint" style="display:block;margin-bottom:6px;">Background</span>
+            <label class="checkbox-row">
+              <input id="transparent-bg" type="checkbox" />
+              Transparent
+            </label>
+          </div>
+        </div>
+        <div class="export-grid">
+          <button id="dl-png" type="button" class="btn btn-primary" disabled>PNG</button>
+          <button id="dl-jpeg" type="button" class="btn btn-secondary" disabled>JPEG</button>
+          <button id="dl-webp" type="button" class="btn btn-secondary" disabled>WebP</button>
+          <button id="dl-svg" type="button" class="btn btn-secondary" disabled>SVG</button>
+          <button id="dl-pdf" type="button" class="btn btn-secondary" disabled>PDF</button>
         </div>
         <p id="download-error" class="hint hint-err hidden" role="alert"></p>
       </div>
@@ -1071,6 +1271,9 @@ The MIT licence text for each of these is the same as the text above, with the c
       gradientType: 'linear',
       gradFrom: '#0f172a',
       gradTo: '#0369a1',
+      exportSize: 1024,
+      transparent: false,
+      caption: '',
       logoDataUrl: null,
       payload: '',
       valid: false,
@@ -1187,6 +1390,85 @@ The MIT licence text for each of these is the same as the text above, with the c
       }
     }
 
+    const TYPES = ['url', 'text', 'wifi', 'vcard', 'whatsapp', 'email', 'sms', 'phone', 'geo', 'event'];
+    const SHAPES = ['square', 'rounded', 'extra-rounded', 'dots', 'classy-rounded'];
+    const FRAMES = ['square', 'extra-rounded', 'dot'];
+    const CENTERS = ['square', 'dot'];
+    const SIZES = [256, 512, 1024, 2048, 4096];
+    const FORMATS = ['png', 'jpeg', 'webp', 'svg', 'pdf'];
+
+    // A preset is just a named set of the controls below, so the chips stay honest: a chip is
+    // marked only while the panel still matches it exactly.
+    const PRESETS = {
+      classic: { dots: 'square', frame: 'square', center: 'square', fg: '#0f172a', bg: '#ffffff', grad: false, type: 'linear', from: '#0f172a', to: '#0369a1', eyeFollow: true, eye: '#0f172a' },
+      ocean: { dots: 'rounded', frame: 'extra-rounded', center: 'dot', fg: '#0e7490', bg: '#ffffff', grad: true, type: 'linear', from: '#0e7490', to: '#1d4ed8', eyeFollow: true, eye: '#0e7490' },
+      midnight: { dots: 'classy-rounded', frame: 'extra-rounded', center: 'dot', fg: '#e2e8f0', bg: '#0b1220', grad: true, type: 'radial', from: '#38bdf8', to: '#a78bfa', eyeFollow: true, eye: '#e2e8f0' },
+      candy: { dots: 'dots', frame: 'dot', center: 'dot', fg: '#be123c', bg: '#fff7fb', grad: true, type: 'linear', from: '#be123c', to: '#c2410c', eyeFollow: true, eye: '#be123c' },
+      forest: { dots: 'rounded', frame: 'square', center: 'dot', fg: '#166534', bg: '#f7fee7', grad: false, type: 'linear', from: '#166534', to: '#4d7c0f', eyeFollow: true, eye: '#166534' }
+    };
+
+    function applyPresetState(name) {
+      const preset = PRESETS[name];
+      if (!preset) return false;
+      state.dotsStyle = preset.dots;
+      state.cornerStyle = preset.frame;
+      state.cornerDotStyle = preset.center;
+      state.fg = preset.fg;
+      state.bg = preset.bg;
+      state.gradientOn = preset.grad;
+      state.gradientType = preset.type;
+      state.gradFrom = preset.from;
+      state.gradTo = preset.to;
+      state.eyeFollow = preset.eyeFollow;
+      state.eyeColor = preset.eye;
+      return true;
+    }
+
+    function presetMatches(preset) {
+      if (preset.dots !== state.dotsStyle || preset.frame !== state.cornerStyle || preset.center !== state.cornerDotStyle) return false;
+      if (preset.fg !== state.fg || preset.bg !== state.bg || preset.grad !== state.gradientOn) return false;
+      if (preset.grad && (preset.type !== state.gradientType || preset.from !== state.gradFrom || preset.to !== state.gradTo)) return false;
+      if (preset.eyeFollow !== state.eyeFollow) return false;
+      if (!preset.eyeFollow && preset.eye !== state.eyeColor) return false;
+      return true;
+    }
+
+    function syncPresetChips() {
+      document.querySelectorAll('.preset-chip').forEach((chip) => {
+        const preset = PRESETS[chip.dataset.preset];
+        chip.setAttribute('aria-pressed', String(!!preset && presetMatches(preset)));
+      });
+    }
+
+    // Pushes state into every control, for presets and for codes built from a link.
+    function syncStyleUi() {
+      $('dots-style').value = state.dotsStyle;
+      $('corner-style').value = state.cornerStyle;
+      $('corner-dot-style').value = state.cornerDotStyle;
+      $('fg-picker').value = state.fg;
+      $('fg-hex').value = state.fg;
+      $('bg-picker').value = state.bg;
+      $('bg-hex').value = state.bg;
+      $('eye-picker').value = state.eyeColor;
+      $('eye-hex').value = state.eyeColor;
+      $('eye-follow').checked = state.eyeFollow;
+      $('grad-toggle').checked = state.gradientOn;
+      $('grad-type').value = state.gradientType;
+      $('grad-from-picker').value = state.gradFrom;
+      $('grad-from-hex').value = state.gradFrom;
+      $('grad-to-picker').value = state.gradTo;
+      $('grad-to-hex').value = state.gradTo;
+      syncColorUi();
+      syncPresetChips();
+    }
+
+    function updatePrintHint() {
+      const size = state.exportSize;
+      const cm = ((size / 300) * 2.54).toFixed(1);
+      $('print-hint').textContent = size + '×' + size + ' exports print sharply up to ~' + cm +
+        ' cm at 300 DPI. Use at least 2×2 cm for URLs (3×3 cm for dense codes) and always test-scan before printing.';
+    }
+
     function buildPayload() {
       clearFieldErrors();
 
@@ -1259,9 +1541,13 @@ The MIT licence text for each of these is the same as the text above, with the c
           markInvalid('vcard-email');
           return { ok: false, msg: 'Please enter a valid email address.' };
         }
+        const nameParts = name.split(/\s+/).filter(Boolean);
+        const familyName = nameParts.length > 1 ? nameParts[nameParts.length - 1] : '';
+        const givenName = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : nameParts[0] || '';
         const lines = [
           'BEGIN:VCARD',
           'VERSION:3.0',
+          `N:${escapeVCard(familyName)};${escapeVCard(givenName)};;;`,
           `FN:${escapeVCard(name)}`,
           phone ? `TEL:${escapeVCard(phone)}` : '',
           email ? `EMAIL:${escapeVCard(email)}` : '',
@@ -1291,10 +1577,96 @@ The MIT licence text for each of these is the same as the text above, with the c
         return { ok: true, payload: `mailto:${to}${q}` };
       }
 
+      if (state.type === 'text') {
+        const raw = $('text-input').value;
+        if (!raw.trim()) {
+          markInvalid('text-input');
+          return { ok: false, msg: 'Please enter some text.' };
+        }
+        return { ok: true, payload: raw };
+      }
+
+      if (state.type === 'sms') {
+        const to = $('sms-to').value.replace(/[^\d+]/g, '');
+        const msg = $('sms-msg').value;
+        if (to.replace(/\D/g, '').length < 6) {
+          markInvalid('sms-to');
+          return { ok: false, msg: 'Please enter a phone number with at least 6 digits.' };
+        }
+        if (hasControlChars(msg)) {
+          markInvalid('sms-msg');
+          return { ok: false, msg: 'The message cannot contain line breaks or control characters.' };
+        }
+        return { ok: true, payload: 'SMSTO:' + to + ':' + msg };
+      }
+
+      if (state.type === 'phone') {
+        const to = $('phone-to').value.replace(/[^\d+]/g, '');
+        if (to.replace(/\D/g, '').length < 6) {
+          markInvalid('phone-to');
+          return { ok: false, msg: 'Please enter a phone number with at least 6 digits.' };
+        }
+        return { ok: true, payload: 'tel:' + to };
+      }
+
+      if (state.type === 'geo') {
+        const latRaw = $('geo-lat').value.trim();
+        const lngRaw = $('geo-lng').value.trim();
+        const lat = Number(latRaw);
+        const lng = Number(lngRaw);
+        if (!latRaw || !Number.isFinite(lat) || lat < -90 || lat > 90) {
+          markInvalid('geo-lat');
+          return { ok: false, msg: 'Latitude must be a number between -90 and 90.' };
+        }
+        if (!lngRaw || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+          markInvalid('geo-lng');
+          return { ok: false, msg: 'Longitude must be a number between -180 and 180.' };
+        }
+        return { ok: true, payload: 'geo:' + lat + ',' + lng };
+      }
+
+      if (state.type === 'event') {
+        const title = $('event-title').value.trim();
+        const start = $('event-start').value;
+        const end = $('event-end').value;
+        const loc = $('event-loc').value.trim();
+        if (!title) {
+          markInvalid('event-title');
+          return { ok: false, msg: 'Please enter an event title.' };
+        }
+        if (hasControlChars(title) || hasControlChars(loc)) {
+          markInvalid(title ? 'event-loc' : 'event-title');
+          return { ok: false, msg: 'The title and location cannot contain line breaks or control characters.' };
+        }
+        if (!start) {
+          markInvalid('event-start');
+          return { ok: false, msg: 'Please choose a start date and time.' };
+        }
+        if (end && end <= start) {
+          markInvalid('event-end');
+          return { ok: false, msg: 'The end must be after the start.' };
+        }
+        const stamp = (v) => v.replace(/[-:]/g, '') + '00';
+        const lines = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//Forever QR//EN',
+          'BEGIN:VEVENT',
+          'SUMMARY:' + escapeVCard(title),
+          'DTSTART:' + stamp(start),
+          end ? 'DTEND:' + stamp(end) : '',
+          loc ? 'LOCATION:' + escapeVCard(loc) : '',
+          'END:VEVENT',
+          'END:VCALENDAR'
+        ].filter(Boolean);
+        return { ok: true, payload: lines.join('\r\n') };
+      }
+
       return { ok: false, msg: '' };
     }
 
     let qrInstance = null;
+    let previewToken = 0;
 
     // Every color that can end up on a module: the body (one solid color, or both gradient
     // stops) plus a custom corner color when the corners do not follow the body.
@@ -1317,11 +1689,24 @@ The MIT licence text for each of these is the same as the text above, with the c
           : !state.eyeFollow
             ? ' (lowest of the code and corner colors)'
             : '';
+      // A light code on a dark background is an inverted code: most phones read it, but some
+      // scanner apps do not, so it warns rather than blocks.
+      const darkestForeground = Math.min.apply(null, activeForegrounds().map(relLuminance));
+      const inverted = relLuminance(state.bg) < darkestForeground;
+      const onWhite = Math.min.apply(null, activeForegrounds().map((c) => contrastRatio(c, '#ffffff')));
       state.blockedByContrast = ratio < 2.5;
-      $('qr-container').style.background = state.bg;
+      $('qr-container').style.background = state.transparent
+        ? 'repeating-conic-gradient(#e5e9f0 0% 25%, #ffffff 0% 50%) 50% / 16px 16px'
+        : state.bg;
       if (ratio < 2.5) {
         $('contrast-info').textContent = `Contrast ${ratio.toFixed(2)}:1${scope} — too low for reliable scanning. Downloads blocked.`;
         $('contrast-info').className = 'hint hint-err';
+      } else if (state.transparent && onWhite < 4.5) {
+        $('contrast-info').textContent = `Transparent background, but this code colour only reaches ${onWhite.toFixed(2)}:1 on white, so it will be hard to scan on a light page. Test where you place it.`;
+        $('contrast-info').className = 'hint hint-warn';
+      } else if (inverted) {
+        $('contrast-info').textContent = `Contrast ${ratio.toFixed(2)}:1${scope} — light code on a dark background. Most phones read it, some scanner apps do not. Test-scan before printing.`;
+        $('contrast-info').className = 'hint hint-warn';
       } else if (ratio < 4.5) {
         $('contrast-info').textContent = `Contrast ${ratio.toFixed(2)}:1${scope} — borderline. Test scanning before printing.`;
         $('contrast-info').className = 'hint hint-warn';
@@ -1332,7 +1717,7 @@ The MIT licence text for each of these is the same as the text above, with the c
     }
 
     function setDownloadEnabled(enabled) {
-      ['dl-png', 'dl-svg', 'm-dl-png', 'm-dl-svg'].forEach((id) => {
+      ['dl-png', 'dl-jpeg', 'dl-webp', 'dl-svg', 'dl-pdf', 'm-dl-png', 'm-dl-svg'].forEach((id) => {
         $(id).disabled = !enabled || state.isDownloading;
       });
     }
@@ -1357,9 +1742,45 @@ The MIT licence text for each of these is the same as the text above, with the c
       return state.eyeFollow ? bodyColorSpec() : { color: state.eyeColor };
     }
 
+    let moduleCountCache = { key: null, count: 0 };
+
+    // The quiet zone has to be four modules wide, and a module's size depends on how many
+    // modules the payload needs, so the count comes from the engine itself (a 1x1 probe costs
+    // almost nothing and the answer is cached per payload and error-correction level).
+    function currentModuleCount() {
+      const ecc = state.logoDataUrl ? 'H' : 'M';
+      const key = ecc + '|' + state.payload;
+      if (moduleCountCache.key === key) return moduleCountCache.count;
+      let count = 0;
+      try {
+        const probe = new QRCodeStyling({
+          width: 320,
+          height: 320,
+          data: Array.from(encoder.encode(state.payload), (b) => String.fromCharCode(b)).join(''),
+          qrOptions: { errorCorrectionLevel: ecc }
+        });
+        if (probe._qr && probe._qr.getModuleCount) count = probe._qr.getModuleCount();
+        // The probe's own drawing is throwaway work; swallow it so it never surfaces as an error.
+        if (probe._canvasDrawingPromise && probe._canvasDrawingPromise.catch) {
+          probe._canvasDrawingPromise.catch(() => {});
+        }
+      } catch (err) {
+        count = 0;
+      }
+      moduleCountCache = { key, count };
+      return count;
+    }
+
+    // margin >= 4 * moduleSize with moduleSize = (size - 2 * margin) / count
+    // solves to margin >= 4 * size / (count + 8).
+    function quietZone(size) {
+      const count = currentModuleCount();
+      if (!count) return Math.max(12, Math.round(size * 0.06));
+      return Math.max(4, Math.ceil((4 * size) / (count + 8)));
+    }
+
     function buildQrOptions(size, byteCount) {
-      const marginPct = byteCount > 600 ? 0.08 : 0.06;
-      const margin = Math.max(12, Math.round(size * marginPct));
+      const margin = quietZone(size);
       const body = bodyColorSpec();
       return {
         width: size,
@@ -1370,9 +1791,11 @@ The MIT licence text for each of these is the same as the text above, with the c
         dotsOptions: Object.assign({ type: state.dotsStyle }, body),
         cornersSquareOptions: Object.assign({ type: state.cornerStyle }, cornerColorSpec()),
         cornersDotOptions: Object.assign({ type: state.cornerDotStyle }, cornerColorSpec()),
-        backgroundOptions: { color: state.bg },
+        backgroundOptions: state.transparent ? { color: 'transparent' } : { color: state.bg },
         image: state.logoDataUrl || undefined,
-        imageOptions: { crossOrigin: 'anonymous', margin: Math.round(margin * 0.4), imageSize: 0.24 }
+        // Logo padding follows the canvas, not the quiet zone, so the cleared area around the
+        // logo stays the same size it has always been as the quiet zone grows.
+        imageOptions: { crossOrigin: 'anonymous', margin: Math.round(size * (byteCount > 600 ? 0.032 : 0.024)), imageSize: 0.24 }
       };
     }
 
@@ -1386,7 +1809,9 @@ The MIT licence text for each of these is the same as the text above, with the c
     }
 
     function render() {
+      previewToken += 1;
       updateContrast();
+      syncPresetChips();
       const res = buildPayload();
       const msgEl = $('validation-msg');
 
@@ -1421,14 +1846,30 @@ The MIT licence text for each of these is the same as the text above, with the c
       state.valid = true;
 
       if (!state.engineReady || typeof QRCodeStyling === 'undefined') {
-        showPlaceholder('Loading QR engine…');
-        setDownloadEnabled(false);
+        markEngineFailed();
         return;
       }
 
       $('qr-container').innerHTML = '';
-      qrInstance = new QRCodeStyling(buildQrOptions(256, bytes));
-      qrInstance.append($('qr-container'));
+      if (state.caption.trim()) {
+        // The caption frame is part of the export, so the preview shows the composed result
+        // rather than the bare code. render() bumps the token on every pass, including the
+        // paths that show a message instead of a code, so a slow compose can never land on
+        // top of a newer state.
+        const token = previewToken;
+        renderCanvas(256, false).then((canvas) => {
+          if (token !== previewToken) return;
+          canvas.style.width = '100%';
+          canvas.style.height = 'auto';
+          $('qr-container').innerHTML = '';
+          $('qr-container').appendChild(canvas);
+        }).catch(() => {
+          /* the export path reports its own errors */
+        });
+      } else {
+        qrInstance = new QRCodeStyling(buildQrOptions(256, bytes));
+        qrInstance.append($('qr-container'));
+      }
       setDownloadEnabled(!state.blockedByContrast);
     }
 
@@ -1480,6 +1921,34 @@ The MIT licence text for each of these is the same as the text above, with the c
     bindHex('grad-from-picker', 'grad-from-hex', 'gradFrom');
     bindHex('grad-to-picker', 'grad-to-hex', 'gradTo');
     syncColorUi();
+
+    document.querySelectorAll('.preset-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        if (!applyPresetState(chip.dataset.preset)) return;
+        syncStyleUi();
+        render();
+      });
+    });
+
+    $('caption-text').addEventListener('input', (e) => {
+      state.caption = e.target.value.slice(0, 40);
+      render();
+    });
+
+    $('export-size').addEventListener('change', (e) => {
+      const size = Number(e.target.value);
+      if (SIZES.includes(size)) {
+        state.exportSize = size;
+        updatePrintHint();
+      }
+    });
+
+    $('transparent-bg').addEventListener('change', (e) => {
+      state.transparent = e.target.checked;
+      render();
+    });
+
+    updatePrintHint();
 
     $('dots-style').addEventListener('change', (e) => {
       state.dotsStyle = e.target.value;
@@ -1534,7 +2003,7 @@ The MIT licence text for each of these is the same as the text above, with the c
     });
 
     const tabs = Array.from(document.querySelectorAll('.tab-btn'));
-    function activateTab(tab) {
+    function activateTab(tab, skipRender) {
       state.type = tab.dataset.type;
       tabs.forEach((b) => {
         const active = b === tab;
@@ -1542,7 +2011,7 @@ The MIT licence text for each of these is the same as the text above, with the c
         b.tabIndex = active ? 0 : -1;
         $('form-' + b.dataset.type).classList.toggle('hidden', !active);
       });
-      render();
+      if (!skipRender) render();
     }
 
     tabs.forEach((btn, idx) => {
@@ -1561,7 +2030,9 @@ The MIT licence text for each of these is the same as the text above, with the c
       });
     });
 
-    ['url-input', 'wifi-ssid', 'wifi-auth', 'wifi-pass', 'wifi-hidden', 'vcard-name', 'vcard-phone', 'vcard-email', 'wa-cc', 'wa-phone', 'email-to', 'email-subject']
+    ['url-input', 'wifi-ssid', 'wifi-auth', 'wifi-pass', 'wifi-hidden', 'vcard-name', 'vcard-phone',
+      'vcard-email', 'wa-cc', 'wa-phone', 'email-to', 'email-subject', 'text-input', 'sms-to', 'sms-msg',
+      'phone-to', 'geo-lat', 'geo-lng', 'event-title', 'event-start', 'event-end', 'event-loc']
       .forEach((id) => $(id).addEventListener('input', render));
 
     $('style-toggle').addEventListener('click', () => {
@@ -1926,7 +2397,202 @@ The MIT licence text for each of these is the same as the text above, with the c
       });
     }
 
-    async function download(ext) {
+    function fileName(ext) {
+      return 'forever-qr.' + ext;
+    }
+
+    function saveBlob(blob, name) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }
+
+    function canvasBlob(canvas, mime, quality) {
+      return new Promise((resolve, reject) => {
+        try {
+          canvas.toBlob((blob) => {
+            if (blob) resolve(blob);
+            else reject(new Error('encode'));
+          }, mime, quality);
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
+    function loadImage(blob) {
+      const url = URL.createObjectURL(blob);
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve({ img, url });
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error('image'));
+        };
+        img.src = url;
+      });
+    }
+
+    function roundRectPath(ctx, x, y, w, h, radius) {
+      const r = Math.min(radius, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    // The frame and caption are drawn in the colour of the code itself, so a preset or a
+    // custom corner colour carries through to the print.
+    function captionInk() {
+      if (state.eyeFollow) return state.gradientOn ? state.gradFrom : state.fg;
+      return state.eyeColor;
+    }
+
+    function captionMetrics(size) {
+      return {
+        pad: Math.round(size * 0.06),
+        band: Math.round(size * 0.16),
+        radius: Math.round(size * 0.04),
+        font: Math.max(10, Math.round(size * 0.06)),
+        stroke: Math.max(2, Math.round(size * 0.006))
+      };
+    }
+
+    // Renders the code at the requested size, then applies the transparent background and the
+    // optional caption frame. opaque forces a solid backdrop, which JPEG and PDF need.
+    async function renderCanvas(size, opaque) {
+      const qr = new QRCodeStyling(buildQrOptions(size, utf8Bytes(state.payload)));
+      const blob = await qr.getRawData('png');
+      const loaded = await loadImage(blob);
+      try {
+        const caption = state.caption.trim();
+        const m = captionMetrics(size);
+        const pad = caption ? m.pad : 0;
+        const band = caption ? m.band : 0;
+        const w = size + pad * 2;
+        const h = size + pad * 2 + band;
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('canvas');
+        const solid = !state.transparent || opaque;
+        if (solid) {
+          // JPEG and PDF have no alpha, so a transparent design is flattened onto the code's
+          // own background colour; filling white would erase a light-on-dark code.
+          ctx.fillStyle = state.bg;
+          if (caption) {
+            roundRectPath(ctx, 0, 0, w, h, m.radius);
+            ctx.fill();
+          } else {
+            ctx.fillRect(0, 0, w, h);
+          }
+        }
+        ctx.drawImage(loaded.img, pad, pad, size, size);
+        if (caption) {
+          const ink = captionInk();
+          ctx.fillStyle = ink;
+          ctx.font = '600 ' + m.font + 'px system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(caption, w / 2, pad + size + band / 2, w - pad * 2);
+          if (solid) {
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = m.stroke;
+            roundRectPath(ctx, 1, 1, w - 2, h - 2, m.radius);
+            ctx.stroke();
+          }
+        }
+        return canvas;
+      } finally {
+        URL.revokeObjectURL(loaded.url);
+      }
+    }
+
+    function escapeXml(value) {
+      return String(value).replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;'
+      }[c]));
+    }
+
+    // The engine returns a plain SVG, so the frame is added by wrapping its content in a larger
+    // canvas-sized SVG rather than by re-drawing the code.
+    async function renderSvg(size) {
+      const qr = new QRCodeStyling(buildQrOptions(size, utf8Bytes(state.payload)));
+      const blob = await qr.getRawData('svg');
+      const raw = await blob.text();
+      const caption = state.caption.trim();
+      if (!caption) return raw;
+      const doc = new DOMParser().parseFromString(raw, 'image/svg+xml');
+      const inner = doc.documentElement.innerHTML;
+      const m = captionMetrics(size);
+      const w = size + m.pad * 2;
+      const h = size + m.pad * 2 + m.band;
+      const ink = captionInk();
+      const parts = [
+        '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">'
+      ];
+      if (!state.transparent) {
+        parts.push('<rect x="0" y="0" width="' + w + '" height="' + h + '" rx="' + m.radius + '" fill="' + state.bg + '"/>');
+      }
+      parts.push('<g transform="translate(' + m.pad + ',' + m.pad + ')">' + inner + '</g>');
+      parts.push('<text x="' + w / 2 + '" y="' + (m.pad + size + m.band / 2) + '" text-anchor="middle" dominant-baseline="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="' + m.font + '" font-weight="600" fill="' + ink + '">' + escapeXml(caption) + '</text>');
+      if (!state.transparent) {
+        parts.push('<rect x="1" y="1" width="' + (w - 2) + '" height="' + (h - 2) + '" rx="' + m.radius + '" fill="none" stroke="' + ink + '" stroke-width="' + m.stroke + '"/>');
+      }
+      parts.push('</svg>');
+      return parts.join('');
+    }
+
+    // Minimal single-page PDF: one DCTDecode image XObject, sized so the page prints at the
+    // same physical size as a 300 DPI copy of the pixels.
+    function buildPdf(jpeg, pxW, pxH) {
+      const pt = (px) => (px * 72) / 300;
+      const pw = pt(pxW).toFixed(2);
+      const ph = pt(pxH).toFixed(2);
+      const enc = new TextEncoder();
+      const parts = [];
+      const offsets = [];
+      let length = 0;
+      const push = (chunk) => {
+        const bytes = typeof chunk === 'string' ? enc.encode(chunk) : chunk;
+        parts.push(bytes);
+        length += bytes.length;
+      };
+      const obj = (n, body) => {
+        offsets[n] = length;
+        push(n + ' 0 obj\n' + body + '\nendobj\n');
+      };
+      push('%PDF-1.4\n');
+      push(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+      obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+      obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+      obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph +
+        '] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
+      offsets[4] = length;
+      push('4 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + pxW + ' /Height ' + pxH +
+        ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.length + ' >>\nstream\n');
+      push(jpeg);
+      push('\nendstream\nendobj\n');
+      const content = 'q\n' + pw + ' 0 0 ' + ph + ' 0 0 cm\n/Im0 Do\nQ\n';
+      obj(5, '<< /Length ' + content.length + ' >>\nstream\n' + content + 'endstream');
+      const xref = length;
+      push('xref\n0 6\n0000000000 65535 f \n');
+      for (let i = 1; i <= 5; i += 1) push(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
+      push('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+      return new Blob(parts, { type: 'application/pdf' });
+    }
+
+    async function download(format) {
       if (!state.valid || state.blockedByContrast || !state.engineReady || state.isDownloading) return;
       state.isDownloading = true;
       setDownloadEnabled(false);
@@ -1946,11 +2612,23 @@ The MIT licence text for each of these is the same as the text above, with the c
       const watchdog = setTimeout(() => {
         showDownloadError('slow');
         reset();
-      }, 15000);
+      }, 20000);
       try {
-        const bytes = utf8Bytes(state.payload);
-        const exportQr = new QRCodeStyling(buildQrOptions(1024, bytes));
-        await exportQr.download({ name: 'forever-qr', extension: ext });
+        const size = state.exportSize;
+        if (format === 'svg') {
+          const svg = await renderSvg(size);
+          saveBlob(new Blob([svg], { type: 'image/svg+xml' }), fileName('svg'));
+        } else if (format === 'pdf') {
+          const canvas = await renderCanvas(size, true);
+          const jpeg = await canvasBlob(canvas, 'image/jpeg', 0.95);
+          const bytes = new Uint8Array(await jpeg.arrayBuffer());
+          saveBlob(buildPdf(bytes, canvas.width, canvas.height), fileName('pdf'));
+        } else {
+          const canvas = await renderCanvas(size, format !== 'png');
+          const mime = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
+          const blob = await canvasBlob(canvas, mime, format === 'png' ? undefined : 0.95);
+          saveBlob(blob, fileName(format));
+        }
         reset();
       } catch (err) {
         showDownloadError('failed');
@@ -1959,6 +2637,9 @@ The MIT licence text for each of these is the same as the text above, with the c
     }
 
     $('dl-png').addEventListener('click', () => download('png'));
+    $('dl-jpeg').addEventListener('click', () => download('jpeg'));
+    $('dl-webp').addEventListener('click', () => download('webp'));
+    $('dl-pdf').addEventListener('click', () => download('pdf'));
     $('m-dl-png').addEventListener('click', () => download('png'));
     $('dl-svg').addEventListener('click', () => download('svg'));
     $('m-dl-svg').addEventListener('click', () => download('svg'));
@@ -1983,24 +2664,150 @@ The MIT licence text for each of these is the same as the text above, with the c
       state.engineReady = true;
       $('lib-error-banner').classList.add('hidden');
       render();
+      if (pendingFormat) {
+        const format = pendingFormat;
+        pendingFormat = null;
+        setTimeout(() => download(format), 400);
+      }
     }
 
     $('lib-retry-btn').addEventListener('click', () => window.location.reload());
 
-    const qrScript = $('qr-lib-script');
     // The library is inline, so its load/error events never fire. Readiness is handled by the
     // DOMContentLoaded check below and the 5s watchdog that follows it.
 
+    let pendingFormat = null;
+
+    // Reads the link API described in the head comment and the meta tags, fills the form and
+    // the style panel, and lets the normal render path draw the code.
+    const PARAM_KEYS = ['type', 'url', 'text', 'ssid', 'pass', 'auth', 'hidden', 'name', 'phone',
+      'email', 'cc', 'to', 'subject', 'msg', 'lat', 'lng', 'title', 'start', 'end', 'loc',
+      'shape', 'frame', 'center', 'fg', 'bg', 'grad', 'g1', 'g2', 'eye', 'caption', 'size',
+      'transparent', 'preset', 'format'];
+
+    function applyUrlParams() {
+      let params;
+      try {
+        // The fragment is never sent to a server, so passwords and phone numbers stay local.
+        params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      } catch (err) {
+        return false;
+      }
+      if (!PARAM_KEYS.some((key) => params.has(key))) return false;
+      // Enumerated values and colors are trimmed; free text is used exactly as given, because a
+      // trailing space can be part of a Wi-Fi password or a message.
+      const get = (k) => {
+        const v = params.get(k);
+        return v === null ? null : v.trim();
+      };
+      const getText = (k) => params.get(k);
+      const put = (id, value) => {
+        if (value === null) return;
+        const el = $(id);
+        if (el) el.value = value;
+      };
+
+      const preset = get('preset');
+      if (preset && PRESETS[preset]) applyPresetState(preset);
+
+      const shape = get('shape');
+      if (shape && SHAPES.includes(shape)) state.dotsStyle = shape;
+      const frame = get('frame');
+      if (frame && FRAMES.includes(frame)) state.cornerStyle = frame;
+      const center = get('center');
+      if (center && CENTERS.includes(center)) state.cornerDotStyle = center;
+      const fg = normalizeHex(get('fg') || '');
+      if (fg) state.fg = fg;
+      const bg = normalizeHex(get('bg') || '');
+      if (bg) state.bg = bg;
+      const grad = get('grad');
+      if (grad === 'off') {
+        state.gradientOn = false;
+      } else if (grad === 'linear' || grad === 'radial') {
+        state.gradientOn = true;
+        state.gradientType = grad;
+      }
+      const g1 = normalizeHex(get('g1') || '');
+      if (g1) state.gradFrom = g1;
+      const g2 = normalizeHex(get('g2') || '');
+      if (g2) state.gradTo = g2;
+      const eye = get('eye');
+      if (eye === 'same') {
+        state.eyeFollow = true;
+      } else {
+        const eyeHex = normalizeHex(eye || '');
+        if (eyeHex) {
+          state.eyeFollow = false;
+          state.eyeColor = eyeHex;
+        }
+      }
+      const caption = getText('caption');
+      if (caption !== null) {
+        state.caption = caption.slice(0, 40);
+        put('caption-text', state.caption);
+      }
+      const size = Number(get('size'));
+      if (SIZES.includes(size)) {
+        state.exportSize = size;
+        $('export-size').value = String(size);
+        updatePrintHint();
+      }
+      if (get('transparent') === '1') {
+        state.transparent = true;
+        $('transparent-bg').checked = true;
+      }
+
+      put('url-input', getText('url'));
+      put('text-input', getText('text'));
+      put('wifi-ssid', getText('ssid'));
+      put('wifi-pass', getText('pass'));
+      const auth = get('auth');
+      if (auth === 'WPA' || auth === 'nopass') $('wifi-auth').value = auth;
+      if (get('hidden') === '1') $('wifi-hidden').checked = true;
+      put('vcard-name', getText('name'));
+      put('vcard-phone', getText('phone'));
+      put('vcard-email', getText('email'));
+      put('wa-cc', getText('cc'));
+      put('wa-phone', getText('phone'));
+      put('email-to', getText('to'));
+      put('email-subject', getText('subject'));
+      put('sms-to', getText('to'));
+      put('sms-msg', getText('msg'));
+      put('phone-to', getText('to'));
+      put('geo-lat', getText('lat'));
+      put('geo-lng', getText('lng'));
+      put('event-title', getText('title'));
+      put('event-start', getText('start'));
+      put('event-end', getText('end'));
+      put('event-loc', getText('loc'));
+
+      const type = get('type');
+      if (type && TYPES.includes(type)) {
+        const tab = document.querySelector('.tab-btn[data-type="' + type + '"]');
+        if (tab) activateTab(tab, true);
+      }
+
+      syncStyleUi();
+
+      const format = get('format');
+      if (format && FORMATS.includes(format)) pendingFormat = format;
+      return true;
+    }
+
+    // A new fragment pasted into an open tab does not reload the page, so it is applied here too.
+    window.addEventListener('hashchange', () => {
+      // applyUrlParams() ends with syncStyleUi(); a programmatic value set fires no input event,
+      // so the code itself has to be rebuilt here.
+      if (applyUrlParams()) render();
+    });
+
     window.addEventListener('DOMContentLoaded', () => {
+      applyUrlParams();
+      // The engine is inline above, so it is available here or the page is broken.
       if (typeof QRCodeStyling !== 'undefined') {
         markEngineReady();
       } else {
-        showPlaceholder('Loading QR engine…');
-        setTimeout(() => {
-          if (!state.engineReady && typeof QRCodeStyling === 'undefined') {
-            markEngineFailed();
-          }
-        }, 5000);
+        markEngineFailed();
       }
     });
   </script>
