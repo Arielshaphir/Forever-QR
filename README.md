@@ -31,9 +31,10 @@ At the NEWTECH expo, while I was working at Enercon Technologies, the QR codes m
   - Email (`mailto:` with optional subject and body)
 - **Print-Ready Exports:** Download high-resolution PNG (1024px) or vector SVG files.
 - **Customization & Readability:**
-  - Dot-free module styles (`square`, `rounded`, `classy-rounded`) and corner styles (`square`, `extra-rounded`)
-  - Custom foreground/background colors with built-in WCAG contrast checking
-  - Optional center logo upload (automatically locks error correction to Level H for scannability)
+  - Six module styles (`square`, `rounded`, `extra-rounded`, `dots`, `classy`, `classy-rounded`)
+  - Seven corner frame styles and seven corner center styles, plus an optional separate corner color
+  - Solid body color or a linear/radial gradient, with WCAG contrast checking on every color in use
+  - Optional center logo upload, or one of six built-in icons (Tabler Icons, MIT); either one locks error correction to Level H for scannability
 - **Responsive Design:** Built to work cleanly on both phone and desktop.
 
 ## Tech Stack
@@ -49,4 +50,3 @@ Because this is a purely client-side application, you can inspect the full sourc
 ## License
 
 Released under the [MIT License](LICENSE).
-
