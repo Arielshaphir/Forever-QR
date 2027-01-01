@@ -58,7 +58,8 @@
   2. The contrast guard now tests the worst of the active colours - both gradient stops,
      and the corner colour when it does not follow the body - so a low-contrast gradient
      stop cannot slip past the download block.
-  3. Logo gallery: six generic icons (Wi-Fi, phone, mail, globe, chat bubble, person) drawn
+  3. Logo gallery: ten generic icons (Wi-Fi, phone, mail, globe, link, chat bubble, message,
+     location pin, calendar, person) drawn
      from inline SVG, rasterised on the device and inserted through the same logo path as an
      upload. No brand marks. Glyph paths are copied from Tabler Icons 3.31.0 (MIT,
      Copyright (c) 2020-2024 Paweł Kuna, https://tabler-icons.io); the MIT notice is in the
@@ -948,8 +949,20 @@
               <button type="button" class="logo-chip" data-icon="world" aria-pressed="false" title="Website" aria-label="Use the globe icon as the logo">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18"/><path d="M12.5 3a17 17 0 0 1 0 18"/></svg>
               </button>
+              <button type="button" class="logo-chip" data-icon="link" aria-pressed="false" title="Link" aria-label="Use the link icon as the logo">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 15l6 -6"/><path d="M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464"/><path d="M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463"/></svg>
+              </button>
               <button type="button" class="logo-chip" data-icon="message-circle" aria-pressed="false" title="Chat" aria-label="Use the chat bubble icon as the logo">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1"/></svg>
+              </button>
+              <button type="button" class="logo-chip" data-icon="message" aria-pressed="false" title="Message" aria-label="Use the message icon as the logo">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 9h8"/><path d="M8 13h6"/><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12z"/></svg>
+              </button>
+              <button type="button" class="logo-chip" data-icon="map-pin" aria-pressed="false" title="Location" aria-label="Use the location pin icon as the logo">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z"/></svg>
+              </button>
+              <button type="button" class="logo-chip" data-icon="calendar" aria-pressed="false" title="Calendar" aria-label="Use the calendar icon as the logo">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12z"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/><path d="M11 15h1"/><path d="M12 15v3"/></svg>
               </button>
               <button type="button" class="logo-chip" data-icon="user" aria-pressed="false" title="Contact" aria-label="Use the person icon as the logo">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></svg>
@@ -1021,7 +1034,7 @@ This page uses the following open-source software, each released under the MIT l
 2) qrcode-generator (bundled inside qr-code-styling)
    Copyright (c) 2009 Kazuhiko Arase
    "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
-3) Tabler Icons 3.31.0 (the six icons in the built-in logo gallery)
+3) Tabler Icons 3.31.0 (the ten icons in the built-in logo gallery)
    Copyright (c) 2020-2024 Paweł Kuna - https://tabler-icons.io
 
 The MIT licence text for each of these is the same as the text above, with the copyright line of the respective author.
