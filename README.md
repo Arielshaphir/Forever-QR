@@ -35,12 +35,12 @@ At the NEWTECH expo, while I was working at Enercon Technologies, the QR codes m
   - Five style presets (Classic, Ocean, Midnight, Candy, Forest)
   - Built-in WCAG contrast checking against the worst of the active colours: an unreadable combination blocks the download, and a light-on-dark or light-on-transparent combination warns you to test-scan first
   - Optional center logo, either an upload (PNG / JPEG / WebP, size-checked from the file header before decoding) or one of ten built-in icons drawn from inline SVG. Adding a logo locks error correction to Level H.
-- **Link API for AI Agents and Scripts:** A URL can build and render a complete code with no clicks. Parameters go in the URL fragment, so they are never sent to a server or written to an access log.
+- **Link API for AI Agents and Scripts:** A URL can build and render a complete code with no clicks. Parameters go in the URL fragment, so they are never sent to a server or written to an access log. A requested download still needs a click, and the page warns that fragment content remains in the address bar and browser history.
 - **Responsive Design:** Built to work cleanly on both phone and desktop.
 
 ## Link API
 
-Append parameters after `#`, not `?`. The fragment stays in the browser: it is never sent in a request, so a password or a phone number in a link is not exposed to any server or access log. Values are URI-encoded; a literal `#` inside a value (a colour) is written `%23`. Free-text values are used exactly as given, leading and trailing spaces included.
+Append parameters after `#`, not `?`. The fragment is never sent in a request, so a password or a phone number in a link is not exposed to any server or access log. It does remain in the address bar and may stay in browser history, bookmarks and synced tabs, so treat such a link as sensitive; the page shows a notice and can remove the fragment from the address bar. Values are URI-encoded; a literal `#` inside a value (a colour) is written `%23`. Free-text values are used exactly as given, leading and trailing spaces included.
 
 ```
 https://arielshaphir.github.io/Forever-QR/#type=wifi&ssid=Office&pass=secret&auth=WPA&shape=rounded&grad=linear&g1=%230f172a&g2=%230369a1
@@ -58,7 +58,7 @@ https://arielshaphir.github.io/Forever-QR/#type=wifi&ssid=Office&pass=secret&aut
 | `shape`, `frame`, `center` | `square` \| `rounded` \| `extra-rounded` \| `dots` \| `classy-rounded`; `square` \| `extra-rounded` \| `dot`; `square` \| `dot` |
 | `fg`, `bg`, `eye`, `grad`, `g1`, `g2` | Colours as `#rrggbb`; `eye` also accepts `same`; `grad` is `linear`, `radial` or `off` |
 | `preset` | `classic` \| `ocean` \| `midnight` \| `candy` \| `forest` |
-| `caption`, `size`, `transparent`, `format` | Caption text; export size 256–4096; `1` for a transparent background; `png`, `jpeg`, `webp`, `svg` or `pdf` to download as soon as the code is ready |
+| `caption`, `size`, `transparent`, `format` | Caption text; export size 256–4096; `1` for a transparent background; `png`, `jpeg`, `webp`, `svg` or `pdf` to offer that download as a button (it never downloads automatically) |
 
 The same contract is published as machine-readable `forever-qr-api` and `forever-qr-api-example` meta tags in the page head.
 
@@ -71,7 +71,7 @@ The same contract is published as machine-readable `forever-qr-api` and `forever
 
 ## Privacy & Transparency
 
-Because this is a purely client-side application, you can inspect the full source code directly in your browser using View Source or DevTools. No QR payloads (such as Wi-Fi passwords or contact details) are ever sent to a backend server, and the link API keeps its parameters in the URL fragment so they never appear in a request. There is no analytics, no cookie, and no third-party request anywhere in the page.
+Because this is a purely client-side application, you can inspect the full source code directly in your browser using View Source or DevTools. No QR payloads (such as Wi-Fi passwords or contact details) are ever sent to a backend server, and the link API keeps its parameters in the URL fragment so they never appear in a request. Fragment links can still persist in browser history, so they should be handled like the secrets they may contain. There is no analytics, no cookie, and no third-party request anywhere in the page.
 
 ## License
 
